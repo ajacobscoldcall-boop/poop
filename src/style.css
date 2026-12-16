@@ -1,0 +1,160 @@
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #0b1420;
+  color: #e8edf2;
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  touch-action: none;
+  user-select: none;
+}
+
+#view {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+#hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+
+.label {
+  display: block;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+
+#stats {
+  position: absolute;
+  top: 16px;
+  left: 20px;
+  display: flex;
+  gap: 28px;
+  font-size: 26px;
+}
+
+#clock {
+  position: absolute;
+  top: 16px;
+  right: 20px;
+  text-align: right;
+  font-size: 26px;
+}
+
+#depth {
+  display: block;
+  font-size: 12px;
+  opacity: 0.7;
+}
+
+#tox {
+  position: absolute;
+  left: 50%;
+  bottom: 22px;
+  width: min(520px, 80vw);
+  transform: translateX(-50%);
+}
+
+.bar {
+  height: 14px;
+  margin-top: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  background: rgba(0, 0, 0, 0.4);
+}
+
+.bar > div {
+  height: 100%;
+  background: #d9e23c;
+}
+
+#tox.warn .bar > div {
+  background: #ff9d2e;
+}
+
+#tox.shock .bar > div {
+  background: #ff4438;
+}
+
+#message {
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  width: min(560px, 86vw);
+  transform: translate(-50%, -50%);
+  padding: 18px 24px;
+  text-align: center;
+  background: rgba(6, 12, 20, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  line-height: 1.5;
+}
+
+#message.hidden {
+  display: none;
+}
+
+#message h1,
+#message h2 {
+  margin: 0 0 8px;
+  letter-spacing: 0.1em;
+}
+
+#message h2 {
+  color: #ff4438;
+}
+
+#message p {
+  margin: 8px 0;
+  font-size: 14px;
+}
+
+#message .keys {
+  opacity: 0.7;
+}
+
+#message .go {
+  color: #d9e23c;
+}
+
+#pop {
+  position: absolute;
+  left: 50%;
+  top: 16%;
+  transform: translateX(-50%);
+  font-size: 24px;
+  opacity: 0;
+  white-space: nowrap;
+}
+
+#pop.show {
+  animation: pop 1.3s ease-out;
+}
+
+#pop.good {
+  color: #d9e23c;
+}
+
+#pop.bad {
+  color: #ff4438;
+}
+
+@keyframes pop {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, 10px);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -20px);
+  }
+}

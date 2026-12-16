@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
+    <title>Brine Pool</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <canvas id="view"></canvas>
+    <div id="hud">
+      <div id="stats">
+        <div><span class="label">Score</span><span id="score">0</span></div>
+        <div><span class="label">Haul</span><span id="haul">0</span></div>
+        <div><span class="label">Multiplier</span><span id="combo">×1</span></div>
+      </div>
+      <div id="clock"><span id="time">75</span><span id="depth"></span></div>
+      <div id="tox">
+        <span class="label">Toxicity</span>
+        <div class="bar"><div id="tox-fill"></div></div>
+      </div>
+      <div id="pop"></div>
+      <div id="message"></div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

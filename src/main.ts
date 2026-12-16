@@ -1,0 +1,159 @@
+import { Renderer } from './render';
+import { CFG, Sim, type Input } from './sim';
+
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+
+const sim = new Sim();
+const renderer = new Renderer($<HTMLCanvasElement>('view'));
+// Handy for poking at the game from the browser console.
+(window as unknown as { sim: Sim }).sim = sim;
+
+const BEST_KEY = 'brine-pool-best';
+let best = Number(localStorage.getItem(BEST_KEY)) || 0;
+
+// ---- input ---------------------------------------------------------------
+
+const keys = new Set<string>();
+let wrigglePressed = false;
+let pointer: { x: number; y: number } | null = null;
+
+let overAt: number | null = null;
+
+function press(): void {
+  if (sim.phase === 'playing') wrigglePressed = true;
+  // Mashing through a shock must not skip straight past the game-over screen.
+  else if (overAt === null || performance.now() - overAt > 900) sim.start();
+}
+
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
+  if (e.repeat) return;
+  keys.add(e.code);
+  if (e.code === 'Space' || e.code === 'Enter') press();
+});
+window.addEventListener('keyup', (e) => keys.delete(e.code));
+window.addEventListener('blur', () => keys.clear());
+
+window.addEventListener('pointerdown', (e) => {
+  pointer = { x: e.clientX, y: e.clientY };
+  press();
+});
+window.addEventListener('pointermove', (e) => {
+  if (pointer) pointer = { x: e.clientX, y: e.clientY };
+});
+window.addEventListener('pointerup', () => (pointer = null));
+window.addEventListener('pointercancel', () => (pointer = null));
+window.addEventListener('resize', () => renderer.resize());
+
+function readInput(): Input {
+  const down = (...codes: string[]) => codes.some((c) => keys.has(c));
+  let x = (down('ArrowRight', 'KeyD') ? 1 : 0) - (down('ArrowLeft', 'KeyA') ? 1 : 0);
+  let y = (down('ArrowUp', 'KeyW') ? 1 : 0) - (down('ArrowDown', 'KeyS') ? 1 : 0);
+  if (pointer && x === 0 && y === 0) {
+    // Holding the mouse or a finger down steers the eel towards it.
+    const head = renderer.project(sim.head.x, sim.head.y);
+    const dx = pointer.x - head.x;
+    const dy = head.y - pointer.y;
+    const d = Math.hypot(dx, dy);
+    if (d > 12) {
+      x = dx / d;
+      y = dy / d;
+    }
+  }
+  const wriggle = wrigglePressed;
+  wrigglePressed = false;
+  return { x, y, wriggle };
+}
+
+// ---- HUD -----------------------------------------------------------------
+
+const hud = {
+  score: $('score'),
+  haul: $('haul'),
+  combo: $('combo'),
+  time: $('time'),
+  depth: $('depth'),
+  toxFill: $('tox-fill'),
+  tox: $('tox'),
+  message: $('message'),
+  pop: $('pop'),
+};
+
+function pop(text: string, cls: string): void {
+  hud.pop.textContent = text;
+  hud.pop.className = '';
+  void hud.pop.offsetWidth; // restart the animation
+  hud.pop.className = `show ${cls}`;
+}
+
+function handleEvents(): void {
+  for (const e of sim.events) {
+    if (e.type === 'bank') pop(`+${e.value}${e.combo > 1 ? `  (×${e.combo})` : ''}`, 'good');
+    else if (e.type === 'shock') pop(e.lost > 0 ? `SHOCK  −${e.lost} haul lost` : 'SHOCK', 'bad');
+    else if (e.type === 'recover') pop('Free! Get out!', 'good');
+  }
+  sim.events.length = 0;
+  if (sim.phase === 'over' && overAt === null) overAt = performance.now();
+  if (sim.phase === 'playing') overAt = null;
+  if (sim.phase === 'over' && sim.score > best) {
+    best = sim.score;
+    localStorage.setItem(BEST_KEY, String(best));
+  }
+}
+
+function drawHud(): void {
+  hud.score.textContent = String(sim.score);
+  hud.haul.textContent = String(sim.haul);
+  hud.combo.textContent = `×${sim.combo}`;
+  hud.time.textContent = sim.time.toFixed(0);
+  hud.depth.textContent = sim.inBrine ? `${(-sim.head.y).toFixed(1)} m in brine` : 'clear water';
+  hud.toxFill.style.width = `${sim.tox}%`;
+  hud.tox.classList.toggle('warn', sim.tox >= CFG.impairFrom);
+  hud.tox.classList.toggle('shock', sim.shocked);
+
+  let html = '';
+  if (sim.phase === 'title') {
+    html =
+      `<h1>BRINE POOL</h1>` +
+      `<p>Dive into the brine, eat, and get back out to bank it.<br>` +
+      `Deeper food is worth more, but the brine poisons you faster.<br>` +
+      `Dive again before you fully recover to build a multiplier.</p>` +
+      `<p class="keys">Move: WASD / arrows, or hold the mouse<br>In shock: mash SPACE or click</p>` +
+      `<p class="go">Press SPACE or click to start</p>`;
+  } else if (sim.phase === 'over') {
+    html =
+      `<h1>${sim.endReason === 'pickled' ? 'PICKLED' : "TIME'S UP"}</h1>` +
+      `<p>Score ${sim.score} &nbsp;·&nbsp; Best ${best}</p>` +
+      `<p class="go">Press SPACE or click to dive again</p>`;
+  } else if (sim.shocked) {
+    html =
+      `<h2>TOXIC SHOCK</h2><p>Mash SPACE to wriggle free before you hit the bottom</p>` +
+      `<div class="bar"><div style="width:${Math.min(100, sim.recover * 100)}%"></div></div>`;
+  }
+  if (hud.message.innerHTML !== html) hud.message.innerHTML = html;
+  hud.message.classList.toggle('hidden', html === '');
+}
+
+// ---- loop ----------------------------------------------------------------
+
+const STEP = 1 / 120;
+let last = performance.now();
+let acc = 0;
+
+function frame(now: number): void {
+  acc += Math.min(0.1, (now - last) / 1000);
+  last = now;
+  if (acc >= STEP) {
+    const input = readInput();
+    while (acc >= STEP) {
+      sim.step(STEP, input);
+      input.wriggle = false; // a press counts once, not once per sub-step
+      acc -= STEP;
+    }
+  }
+  handleEvents();
+  drawHud();
+  renderer.draw(sim);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
