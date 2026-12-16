@@ -6,7 +6,7 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const sim = new Sim();
 const renderer = new Renderer($<HTMLCanvasElement>('view'));
 // Handy for poking at the game from the browser console.
-(window as unknown as { sim: Sim }).sim = sim;
+Object.assign(window, { sim, view: renderer });
 
 const BEST_KEY = 'brine-pool-best';
 let best = 0;
@@ -150,8 +150,10 @@ let last = performance.now();
 let acc = 0;
 
 function frame(now: number): void {
-  acc += Math.min(0.1, (now - last) / 1000);
+  const dt = Math.min(0.1, (now - last) / 1000);
+  acc += dt;
   last = now;
+  sim.idle(dt);
   if (acc >= STEP) {
     const input = readInput();
     while (acc >= STEP) {
@@ -162,7 +164,7 @@ function frame(now: number): void {
   }
   handleEvents();
   drawHud();
-  renderer.draw(sim);
+  renderer.draw(sim, dt);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

@@ -1,13 +1,18 @@
-// Grey-box renderer: plain shapes only. The camera looks side-on at a
-// cut-away of the pool, so the whole play area is always on screen.
+// Renderer. The pool is still grey-box shapes; the eel is the real thing.
+// The camera looks side-on at a cut-away of the pool and follows the eel.
 
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { EelMesh } from './eel';
 import { CFG, groundY, type Sim } from './sim';
 
 const DEPTH_BACK = -8;
 const VIEW_HALF_W = CFG.halfWidth + 1.5;
-const VIEW_CENTRE_Y = 1;
-const VIEW_HALF_H = 9.5;
+/** Half the height of the view, in world units, in play and on the title screen. */
+const PLAY_HALF_H = 6.5;
+const TITLE_HALF_H = 2.4;
+const VIEW_BOTTOM = -8.2;
+const VIEW_TOP = 9.6;
 
 function profileShape(halfWidth: number, closeAtY: number): THREE.Shape {
   const shape = new THREE.Shape();
@@ -26,23 +31,34 @@ export class Renderer {
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
   private camera = new THREE.PerspectiveCamera(50, 1, 0.1, 200);
-  private head: THREE.Mesh;
-  private segs: THREE.Mesh[] = [];
+  private eel = new EelMesh();
   private foods: THREE.Mesh[] = [];
-  private eelMat = new THREE.MeshStandardMaterial({ color: 0xb8c0c8, roughness: 0.6 });
-  private clean = new THREE.Color(0xb8c0c8);
-  private toxic = new THREE.Color(0xd9e23c);
   private tmp = new THREE.Vector3();
+  private halfH = TITLE_HALF_H;
+  private centre = new THREE.Vector2();
+  private snap = true;
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.scene.background = new THREE.Color(0x0b1420);
 
-    this.scene.add(new THREE.AmbientLight(0xffffff, 0.9));
-    const sun = new THREE.DirectionalLight(0xffffff, 1.6);
-    sun.position.set(-6, 12, 14);
-    this.scene.add(sun);
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+
+    // Stand-in lighting until the ROV lights arrive: a key light from the
+    // camera's side, a cool rim light, and dim surroundings for the wet
+    // skin to reflect.
+    this.scene.add(new THREE.AmbientLight(0xffffff, 0.35));
+    const key = new THREE.DirectionalLight(0xfff4e6, 2.6);
+    key.position.set(-5, 9, 14);
+    this.scene.add(key);
+    const rim = new THREE.DirectionalLight(0x6fa8d8, 1.4);
+    rim.position.set(8, -3, -6);
+    this.scene.add(rim);
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.scene.environmentIntensity = 0.3;
+    pmrem.dispose();
 
     // Seafloor, cut away just behind the plane the eel swims in.
     const ground = new THREE.Mesh(
@@ -80,17 +96,7 @@ export class Renderer {
     surface.renderOrder = 3;
     this.scene.add(surface);
 
-    const sphere = new THREE.SphereGeometry(1, 16, 12);
-    this.head = new THREE.Mesh(sphere, this.eelMat);
-    this.head.scale.setScalar(CFG.headRadius);
-    this.scene.add(this.head);
-    for (let i = 0; i < CFG.segments; i++) {
-      const m = new THREE.Mesh(sphere, this.eelMat);
-      const taper = 1 - i / CFG.segments;
-      m.scale.setScalar(0.08 + 0.14 * taper);
-      this.scene.add(m);
-      this.segs.push(m);
-    }
+    this.scene.add(this.eel.group);
 
     const box = new THREE.BoxGeometry(1, 1, 1);
     for (const value of CFG.foodValues) {
@@ -105,16 +111,9 @@ export class Renderer {
   }
 
   resize(): void {
-    const w = window.innerWidth;
-    const h = window.innerHeight;
-    this.renderer.setSize(w, h, false);
-    this.camera.aspect = w / h;
-    // Pull back far enough that the whole pool fits, whatever the window shape.
-    const t = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
-    const dist = Math.max(VIEW_HALF_H / t, VIEW_HALF_W / (t * this.camera.aspect));
-    this.camera.position.set(0, VIEW_CENTRE_Y, dist);
-    this.camera.lookAt(0, VIEW_CENTRE_Y, 0);
-    this.camera.updateProjectionMatrix();
+    this.renderer.setSize(window.innerWidth, window.innerHeight, false);
+    this.camera.aspect = window.innerWidth / window.innerHeight;
+    this.snap = true;
   }
 
   /** Where a point on the swim plane lands on screen, in CSS pixels. */
@@ -126,25 +125,38 @@ export class Renderer {
     };
   }
 
-  draw(sim: Sim): void {
-    const h = sim.head;
-    this.eelMat.color.lerpColors(this.clean, this.toxic, sim.tox / 100);
-    this.head.position.set(h.x, h.y, 0);
+  /** Close on the eel for the title screen; in play, follow it without leaving the pool. */
+  private aim(sim: Sim, dt: number): void {
+    let wantH = PLAY_HALF_H;
+    let x = sim.head.x;
+    let y = sim.head.y;
+    if (sim.phase === 'title') {
+      wantH = TITLE_HALF_H;
+      const mid = sim.body.centre[Math.floor(sim.body.centre.length * 0.3)];
+      x = mid.x;
+      // Sit the eel in the lower part of the frame, clear of the title panel.
+      y = mid.y + wantH * 0.55;
+    } else {
+      const halfW = wantH * this.camera.aspect;
+      const slack = Math.max(0, VIEW_HALF_W - halfW);
+      x = THREE.MathUtils.clamp(x, -slack, slack);
+      y = THREE.MathUtils.clamp(y, VIEW_BOTTOM + wantH, VIEW_TOP - wantH);
+    }
+    const k = this.snap ? 1 : 1 - Math.exp(-3.5 * dt);
+    this.snap = false;
+    this.halfH += (wantH - this.halfH) * k;
+    this.centre.x += (x - this.centre.x) * k;
+    this.centre.y += (y - this.centre.y) * k;
+    const dist = this.halfH / Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
+    this.camera.position.set(this.centre.x, this.centre.y, dist);
+    this.camera.lookAt(this.centre.x, this.centre.y, 0);
+    this.camera.updateProjectionMatrix();
+    this.camera.updateMatrixWorld();
+  }
 
-    // A swimming wave runs down the body, stronger the faster the eel moves.
-    const speed = Math.hypot(h.vx, h.vy);
-    const amp = sim.shocked ? 0 : 0.1 * Math.min(1, speed / 4);
-    let px = h.x;
-    let py = h.y;
-    sim.segs.forEach((s, i) => {
-      const dx = s.x - px;
-      const dy = s.y - py;
-      const d = Math.hypot(dx, dy) || 1;
-      const wave = amp * (i / CFG.segments) * Math.sin(sim.clock * 11 - i * 0.6);
-      this.segs[i].position.set(s.x + (-dy / d) * wave, s.y + (dx / d) * wave, 0);
-      px = s.x;
-      py = s.y;
-    });
+  draw(sim: Sim, dt: number): void {
+    this.aim(sim, dt);
+    this.eel.update(sim.body, sim.tox);
 
     sim.foods.forEach((f, i) => {
       const m = this.foods[i];

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { BODY } from './body';
 import { CFG, Sim, groundY, type Input } from './sim';
 
 const DT = 1 / 120;
@@ -124,5 +125,43 @@ describe('run', () => {
     run(sim, CFG.runSeconds + 1, idle);
     expect(sim.phase).toBe('over');
     expect(sim.endReason).toBe('time');
+  });
+});
+
+describe('body', () => {
+  const links = (sim: Sim) =>
+    sim.body.spine.slice(1).map((p, i) => {
+      const q = sim.body.spine[i];
+      return Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z);
+    });
+  const spread = (sim: Sim) =>
+    Math.max(...sim.body.spine.map((p) => Math.hypot(p.x - sim.head.x, p.y - sim.head.y, p.z)));
+
+  it('keeps its length and stays above the seafloor while swimming', () => {
+    const sim = playing();
+    run(sim, 2, { x: 1, y: -0.4, wriggle: false });
+    run(sim, 2, { x: -1, y: -1, wriggle: false });
+    for (const d of links(sim)) expect(d).toBeCloseTo(BODY.length / (BODY.points - 1), 2);
+    for (const p of sim.body.spine) expect(p.y).toBeGreaterThanOrEqual(groundY(p.x));
+    for (const p of sim.body.spine) expect(Math.abs(p.z)).toBeLessThan(0.01);
+  });
+
+  it('ties into a tight knot in shock and comes undone afterwards', () => {
+    const sim = playing();
+    run(sim, 1.5, { x: 1, y: 0, wriggle: false });
+    expect(spread(sim)).toBeGreaterThan(BODY.length * 0.8);
+    putInBrine(sim, 1);
+    sim.tox = 99.9;
+    run(sim, 1.5, idle);
+    expect(sim.shocked).toBe(true);
+    expect(spread(sim)).toBeLessThan(BODY.length * 0.3);
+    // A real knot uses depth, not just a flat coil.
+    expect(Math.max(...sim.body.spine.map((p) => Math.abs(p.z)))).toBeGreaterThan(0.2);
+    while (sim.shocked) {
+      sim.step(DT, { x: 0, y: 0, wriggle: true });
+      run(sim, 0.05, idle);
+    }
+    run(sim, 2.5, up);
+    expect(spread(sim)).toBeGreaterThan(BODY.length * 0.8);
   });
 });

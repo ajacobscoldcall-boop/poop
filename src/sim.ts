@@ -2,10 +2,7 @@
 // The world is a side-on slice: x is across the pool, y is up, the brine
 // surface is at y = 0 and the brine fills the bowl below it.
 
-export interface Vec2 {
-  x: number;
-  y: number;
-}
+import { Body } from './body';
 
 export interface Food {
   x: number;
@@ -38,8 +35,6 @@ export const CFG = {
   poolDepth: 7,
   runSeconds: 75,
 
-  segments: 22,
-  spacing: 0.28,
   headRadius: 0.24,
 
   accel: 28,
@@ -100,7 +95,8 @@ export class Sim {
   recover = 0;
   head = { x: 0, y: 0, vx: 0, vy: 0 };
   heading = 0;
-  segs: Vec2[] = [];
+  body = new Body(groundY);
+  private thrust = 0;
   foods: Food[] = [];
   /** Things that happened since the caller last cleared this. */
   events: SimEvent[] = [];
@@ -127,12 +123,10 @@ export class Sim {
     this.tox = 0;
     this.shocked = false;
     this.recover = 0;
-    this.head = { x: -13, y: 3, vx: 0, vy: 0 };
+    this.head = { x: -12, y: 5.5, vx: 0, vy: 0 };
     this.heading = 0;
-    this.segs = [];
-    for (let i = 0; i < CFG.segments; i++) {
-      this.segs.push({ x: this.head.x - (i + 1) * CFG.spacing, y: this.head.y });
-    }
+    this.thrust = 0;
+    this.body.reset(this.head.x, this.head.y);
     this.foods = CFG.foodValues.map((value) => {
       const f: Food = { x: 0, y: 0, value, respawn: 0 };
       this.placeFood(f);
@@ -162,6 +156,11 @@ export class Sim {
   private end(reason: EndReason): void {
     this.phase = 'over';
     this.endReason = reason;
+  }
+
+  /** Keep the body alive on the title screen, where nothing else moves. */
+  idle(dt: number): void {
+    if (this.phase === 'title') this.updateBody(dt);
   }
 
   step(dt: number, input: Input): void {
@@ -200,6 +199,7 @@ export class Sim {
 
     let ax = 0;
     let ay = 0;
+    this.thrust = this.shocked ? 0 : Math.min(1, Math.hypot(input.x, input.y));
     if (this.shocked) {
       // No steering. The body goes limp and sinks until the player wriggles free.
       this.recover = Math.max(0, this.recover - CFG.wriggleDecay * dt);
@@ -294,30 +294,16 @@ export class Sim {
     }
   }
 
-  /** Each segment trails the one in front; in shock the body winds into a coil. */
   private updateBody(dt: number): void {
-    let px = this.head.x;
-    let py = this.head.y;
-    for (const s of this.segs) {
-      const dx = s.x - px;
-      const dy = s.y - py;
-      const d = Math.hypot(dx, dy) || 1e-6;
-      s.x = px + (dx / d) * CFG.spacing;
-      s.y = py + (dy / d) * CFG.spacing;
-      px = s.x;
-      py = s.y;
-    }
-    if (!this.shocked) return;
-    const k = 1 - Math.exp(-5 * dt);
-    let cx = this.head.x;
-    let cy = this.head.y;
-    let ang = this.heading + Math.PI;
-    for (const s of this.segs) {
-      ang += 0.45;
-      cx += Math.cos(ang) * CFG.spacing;
-      cy += Math.sin(ang) * CFG.spacing;
-      s.x += (cx - s.x) * k;
-      s.y += (cy - s.y) * k;
-    }
+    const h = this.head;
+    this.body.update(dt, {
+      x: h.x,
+      y: h.y,
+      heading: this.heading,
+      speed: Math.hypot(h.vx, h.vy),
+      thrust: this.thrust,
+      shocked: this.shocked,
+      recover: this.recover,
+    });
   }
 }

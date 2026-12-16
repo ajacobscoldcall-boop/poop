@@ -3,8 +3,9 @@
 A game about a cutthroat eel scavenging in a deep-sea brine pool. Dive into
 the brine to eat, and get back out before the salt sends you into toxic shock.
 
-This is the grey-box prototype: plain shapes, built to test whether the dive
-loop is fun before any work goes into visuals.
+The game rules are in place and the eel is modelled: a simulated body that
+swims with a travelling wave, ties itself into a knot in shock, and has wet,
+counter-shaded skin. The pool, food and lighting are still grey-box stand-ins.
 
 ## Run
 
@@ -32,5 +33,7 @@ npm run dev
 ## Layout
 
 - `src/sim.ts` holds the game rules and tuning numbers (`CFG`), with no rendering.
-- `src/render.ts` draws the scene with Three.js.
+- `src/body.ts` simulates the eel's body: the trailing chain, the swimming wave and the knot.
+- `src/eel.ts` builds the eel's mesh and skin around that body each frame.
+- `src/render.ts` draws the scene with Three.js and aims the camera.
 - `src/main.ts` wires up input, the HUD and the game loop.
