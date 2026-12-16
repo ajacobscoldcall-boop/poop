@@ -9,7 +9,12 @@ const renderer = new Renderer($<HTMLCanvasElement>('view'));
 (window as unknown as { sim: Sim }).sim = sim;
 
 const BEST_KEY = 'brine-pool-best';
-let best = Number(localStorage.getItem(BEST_KEY)) || 0;
+let best = 0;
+try {
+  best = Number(localStorage.getItem(BEST_KEY)) || 0;
+} catch {
+  // Storage can be unavailable (private mode, sandboxed frames); play without it.
+}
 
 // ---- input ---------------------------------------------------------------
 
@@ -97,7 +102,11 @@ function handleEvents(): void {
   if (sim.phase === 'playing') overAt = null;
   if (sim.phase === 'over' && sim.score > best) {
     best = sim.score;
-    localStorage.setItem(BEST_KEY, String(best));
+    try {
+      localStorage.setItem(BEST_KEY, String(best));
+    } catch {
+      // Best score just won't persist.
+    }
   }
 }
 
