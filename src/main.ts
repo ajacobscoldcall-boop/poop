@@ -21,7 +21,8 @@ try {
 // ---- input ---------------------------------------------------------------
 
 const keys = new Set<string>();
-let wrigglePressed = false;
+/** Wriggle presses not yet fed to the game. Counted, so fast mashing is never lost. */
+let wrigglePresses = 0;
 let pointer: { x: number; y: number } | null = null;
 
 let overAt: number | null = null;
@@ -29,7 +30,7 @@ let overAt: number | null = null;
 function press(): void {
   sound.start(); // browsers only allow sound to begin from a key press or click
   if (sim.phase === 'playing') {
-    wrigglePressed = true;
+    wrigglePresses++;
     if (sim.shocked) sound.cue('wriggle', sim.recover);
   }
   // Mashing through a shock must not skip straight past the game-over screen.
@@ -73,9 +74,7 @@ function readInput(): Input {
       y = dy / d;
     }
   }
-  const wriggle = wrigglePressed;
-  wrigglePressed = false;
-  return { x, y, wriggle };
+  return { x, y, wriggle: false };
 }
 
 // ---- HUD -----------------------------------------------------------------
@@ -192,7 +191,7 @@ function drawHud(): void {
       `<p class="go">Press SPACE or click to dive again</p>`;
   } else if (sim.shocked) {
     html =
-      `<h2>TOXIC SHOCK</h2><p>Mash SPACE to wriggle free before you hit the bottom</p>` +
+      `<h2>TOXIC SHOCK</h2><p>Mash SPACE to wriggle free before you settle on the bottom</p>` +
       `<div class="bar"><div style="width:${Math.min(100, sim.recover * 100)}%"></div></div>`;
   }
   if (hud.message.innerHTML !== html) hud.message.innerHTML = html;
@@ -210,11 +209,14 @@ function frame(now: number): void {
   acc += dt;
   last = now;
   sim.idle(dt);
+  if (sim.phase !== 'playing') wrigglePresses = 0;
   if (acc >= STEP) {
     const input = readInput();
     while (acc >= STEP) {
+      // Each press goes to one sub-step of its own, however slow the frame was.
+      input.wriggle = wrigglePresses > 0;
+      if (input.wriggle) wrigglePresses--;
       sim.step(STEP, input);
-      input.wriggle = false; // a press counts once, not once per sub-step
       acc -= STEP;
     }
   }

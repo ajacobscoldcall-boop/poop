@@ -47,6 +47,8 @@ export class Sim {
   shocked = false;
   /** 0..1 progress of wriggling out of shock. */
   recover = 0;
+  /** How long the eel has lain on the floor in shock. */
+  private floorTime = 0;
   head = { x: 0, y: 0, vx: 0, vy: 0 };
   heading = 0;
   body = new Body(groundY);
@@ -78,6 +80,7 @@ export class Sim {
     this.tox = 0;
     this.shocked = false;
     this.recover = 0;
+    this.floorTime = 0;
     this.head = { x: -12, y: 5.5, vx: 0, vy: 0 };
     this.heading = 0;
     this.thrust = 0;
@@ -147,6 +150,7 @@ export class Sim {
       if (!this.shocked) {
         this.shocked = true;
         this.recover = 0;
+        this.floorTime = 0;
         this.events.push({ type: 'shock', lost: this.haul });
         this.haul = 0;
         this.combo = 1;
@@ -163,6 +167,7 @@ export class Sim {
       if (this.recover >= 1) {
         this.shocked = false;
         this.recover = 0;
+        this.floorTime = 0;
         this.tox = CFG.recoverTox;
         h.vy = CFG.recoverKick;
         this.events.push({ type: 'recover' });
@@ -213,8 +218,13 @@ export class Sim {
       h.y = floor;
       if (h.vy < 0) h.vy = 0;
       if (this.shocked) {
-        this.end('pickled');
-        return;
+        // Settling on the bottom is fatal, but not instantly: there is a
+        // moment to wriggle free first.
+        this.floorTime += dt;
+        if (this.floorTime > CFG.floorGrace) {
+          this.end('pickled');
+          return;
+        }
       }
     }
 

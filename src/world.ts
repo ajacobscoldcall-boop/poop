@@ -17,7 +17,7 @@ export const CFG = {
 
   /** Toxicity per second at the surface of the brine, and extra at the bottom. */
   toxBase: 10,
-  toxDeep: 22,
+  toxDeep: 13,
   toxRecover: 22,
   /** Steering starts to go wrong above this toxicity. */
   impairFrom: 50,
@@ -27,6 +27,8 @@ export const CFG = {
   wriggleGain: 0.13,
   wriggleDecay: 0.18,
   shockSink: 5,
+  /** Seconds an eel in shock can lie on the pool floor before it is pickled. */
+  floorGrace: 2.5,
   recoverTox: 60,
   recoverKick: 6,
 

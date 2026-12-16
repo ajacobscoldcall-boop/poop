@@ -38,7 +38,7 @@ describe('brine', () => {
     putInBrine(deep, 6);
     deep.step(DT, idle);
     expect(shallow.tox).toBeGreaterThan(0);
-    expect(deep.tox).toBeGreaterThan(shallow.tox * 2);
+    expect(deep.tox).toBeGreaterThan(shallow.tox * 1.5);
   });
 
   it('floats an idle eel back out, and clear water cures it', () => {
@@ -88,7 +88,7 @@ describe('toxic shock', () => {
     const sim = playing();
     putInBrine(sim, depth);
     sim.haul = 9;
-    sim.tox = 99.9;
+    sim.tox = 99.95;
     sim.step(DT, idle);
     return sim;
   }
@@ -105,6 +105,18 @@ describe('toxic shock', () => {
     run(sim, 15, up);
     expect(sim.phase).toBe('over');
     expect(sim.endReason).toBe('pickled');
+  });
+
+  it('gives a moment on the pool floor before the run ends', () => {
+    const sim = shocked(6.7);
+    run(sim, CFG.floorGrace * 0.6, idle);
+    expect(sim.phase).toBe('playing');
+    for (let i = 0; i < 12 && sim.shocked; i++) {
+      sim.step(DT, { x: 0, y: 0, wriggle: true });
+      run(sim, 0.03, idle);
+    }
+    expect(sim.shocked).toBe(false);
+    expect(sim.phase).toBe('playing');
   });
 
   it('lets the player wriggle free', () => {
@@ -151,7 +163,7 @@ describe('body', () => {
     run(sim, 1.5, { x: 1, y: 0, wriggle: false });
     expect(spread(sim)).toBeGreaterThan(BODY.length * 0.8);
     putInBrine(sim, 1);
-    sim.tox = 99.9;
+    sim.tox = 99.95;
     run(sim, 1.5, idle);
     expect(sim.shocked).toBe(true);
     expect(spread(sim)).toBeLessThan(BODY.length * 0.3);
