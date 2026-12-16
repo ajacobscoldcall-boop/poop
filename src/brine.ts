@@ -90,7 +90,7 @@ export class BrineSurface {
   private half = new Uint16Array(GRID_W * GRID_D);
   private texture: THREE.DataTexture;
   private uniforms: Record<string, THREE.IUniform>;
-  private lastY: number[] = [];
+  private lastY = new Map<Body, number[]>();
   private acc = 0;
 
   constructor(lamps: Lamps) {
@@ -165,18 +165,27 @@ export class BrineSurface {
     }
   }
 
-  update(dt: number, time: number, body: Body): void {
+  update(dt: number, time: number, bodies: Body[]): void {
+    for (const body of bodies) this.disturb(dt, body);
+    this.advance(dt, time);
+  }
+
+  private disturb(dt: number, body: Body): void {
+    let last = this.lastY.get(body);
+    if (!last) this.lastY.set(body, (last = []));
     // Wherever part of the eel passes through the surface, it kicks up a ripple.
     body.centre.forEach((p, i) => {
-      const was = this.lastY[i];
+      const was = last[i];
       if (was !== undefined && was * p.y < 0 && dt > 0) {
         const speed = (p.y - was) / dt;
         const girth = 1 - (0.8 * i) / body.centre.length;
         this.splash(p.x, Math.max(-4, Math.min(4, speed)) * 0.05 * girth);
       }
-      this.lastY[i] = p.y;
+      last[i] = p.y;
     });
+  }
 
+  private advance(dt: number, time: number): void {
     this.acc = Math.min(this.acc + dt, 4 * STEP);
     let stepped = false;
     while (this.acc >= STEP) {

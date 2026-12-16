@@ -3,6 +3,10 @@
 // surface is at y = 0 and the brine fills the bowl below it.
 
 import { Body } from './body';
+import { Rival } from './rival';
+import { CFG, clamp, groundY, smoothstep } from './world';
+
+export { CFG, groundY } from './world';
 
 export interface Food {
   x: number;
@@ -26,59 +30,9 @@ export type SimEvent =
   | { type: 'eat'; value: number }
   | { type: 'bank'; value: number; combo: number }
   | { type: 'shock'; lost: number }
-  | { type: 'recover' };
-
-export const CFG = {
-  halfWidth: 16,
-  top: 9,
-  poolHalfWidth: 11,
-  poolDepth: 7,
-  runSeconds: 75,
-
-  headRadius: 0.24,
-
-  accel: 28,
-  drag: 4,
-  brineDrag: 5.5,
-  /** Brine is far denser than seawater, so it pushes the eel back up. */
-  buoyancy: 6,
-
-  /** Toxicity per second at the surface of the brine, and extra at the bottom. */
-  toxBase: 10,
-  toxDeep: 22,
-  toxRecover: 22,
-  /** Steering starts to go wrong above this toxicity. */
-  impairFrom: 50,
-  maxWobble: 0.9,
-  tremor: 9,
-
-  wriggleGain: 0.13,
-  wriggleDecay: 0.18,
-  shockSink: 5,
-  recoverTox: 60,
-  recoverKick: 6,
-
-  eatRadius: 0.9,
-  respawnSeconds: 2.5,
-  bankHeight: 0.4,
-  maxCombo: 8,
-  /** Value of each food slot; higher values sit deeper. */
-  foodValues: [1, 1, 1, 3, 3, 6, 6],
-} as const;
-
-/** Height of the seafloor at x: a flat-bottomed bowl with a low shore either side. */
-export function groundY(x: number): number {
-  const ax = Math.abs(x);
-  if (ax >= CFG.poolHalfWidth) return Math.min(0.5, (ax - CFG.poolHalfWidth) * 0.5);
-  return -CFG.poolDepth * (1 - (ax / CFG.poolHalfWidth) ** 4);
-}
-
-const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
-
-function smoothstep(lo: number, hi: number, v: number): number {
-  const t = clamp((v - lo) / (hi - lo), 0, 1);
-  return t * t * (3 - 2 * t);
-}
+  | { type: 'recover' }
+  /** A rival eel got to a carcass first. */
+  | { type: 'stolen'; value: number };
 
 export class Sim {
   phase: Phase = 'title';
@@ -98,6 +52,7 @@ export class Sim {
   body = new Body(groundY);
   private thrust = 0;
   foods: Food[] = [];
+  rivals: Rival[] = [];
   /** Things that happened since the caller last cleared this. */
   events: SimEvent[] = [];
 
@@ -132,6 +87,7 @@ export class Sim {
       this.placeFood(f);
       return f;
     });
+    this.rivals = CFG.rivalHomes.map((home) => new Rival(this.rng, home));
     this.events = [];
   }
 
@@ -271,6 +227,12 @@ export class Sim {
 
     this.updateBody(dt);
 
+    for (const rival of this.rivals) {
+      const claimed = this.rivals.filter((r) => r !== rival).map((r) => r.target);
+      const eaten = rival.step(dt, this.foods, claimed);
+      if (eaten) this.events.push({ type: 'stolen', value: eaten.value });
+    }
+
     for (const f of this.foods) {
       if (f.respawn > 0) {
         f.respawn -= dt;
@@ -304,6 +266,7 @@ export class Sim {
       thrust: this.thrust,
       shocked: this.shocked,
       recover: this.recover,
+      stress: smoothstep(CFG.impairFrom, 100, this.tox),
     });
   }
 }

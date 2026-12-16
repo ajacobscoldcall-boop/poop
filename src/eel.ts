@@ -73,7 +73,7 @@ export class EelMesh {
   private eyes: THREE.Mesh[] = [];
   private curve: THREE.CatmullRomCurve3;
   private samples: THREE.Vector3[] = [];
-  private healthy = new THREE.Color(1, 1, 1);
+  private healthy: THREE.Color;
   private sick = new THREE.Color(0.86, 0.9, 0.62);
 
   // Scratch vectors, reused every frame.
@@ -82,7 +82,9 @@ export class EelMesh {
   private D = new THREE.Vector3();
   private v = new THREE.Vector3();
 
-  constructor() {
+  /** `tint` darkens or colours the whole skin, to tell one eel from another. */
+  constructor(tint = 0xffffff) {
+    this.healthy = new THREE.Color(tint);
     const count = RINGS * (SIDES + 1);
     this.positions = new THREE.BufferAttribute(new Float32Array(count * 3), 3);
     this.normals = new THREE.BufferAttribute(new Float32Array(count * 3), 3);

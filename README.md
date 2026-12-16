@@ -9,7 +9,9 @@ mussel beds, bacterial mats and carbonate rocks; in it, the pickled carcasses
 the eel has come to eat. The picture is finished with lens distortion, colour
 fringing, bloom, vignette and sensor grain, under a telemetry overlay.
 
-Still to come: sound, a second source of pressure, and tuning.
+Two rival eels work the same pool and will take carcasses before you do. As
+the eel is poisoned its body twitches and the video feed itself degrades. All
+sound is synthesized in the browser.
 
 ## Run
 
@@ -31,12 +33,17 @@ npm run dev
 - Banking a haul raises your multiplier. It resets if toxicity drops to zero,
   so dive again before you have fully recovered.
 - Above half toxicity your steering starts to drift and twitch.
+- Rival eels dive for the same food. Sometimes they overstay and go into shock themselves.
+- Press M to turn sound on or off.
 - At full toxicity you go into shock: you lose your haul and sink. Mash Space
   (or click) to wriggle free. Touch the bottom while in shock and the run ends.
 
 ## Layout
 
-- `src/sim.ts` holds the game rules and tuning numbers (`CFG`), with no rendering.
+- `src/world.ts` holds the shape of the pool and the tuning numbers (`CFG`).
+- `src/sim.ts` holds the game rules, with no rendering.
+- `src/rival.ts` is the rival eels' behaviour.
+- `src/audio.ts` synthesizes all sound.
 - `src/body.ts` simulates the eel's body: the trailing chain, the swimming wave and the knot.
 - `src/eel.ts` builds the eel's mesh and skin around that body each frame.
 - `src/lamps.ts` is the ROV's lamps, shared by the standard materials and the custom shaders.

@@ -63,6 +63,11 @@ export class Lamps {
     }
   }
 
+  /** Shadows cost a second pass over the scene; they can be switched off on slow machines. */
+  setShadows(on: boolean): void {
+    this.lights.forEach((light, i) => (light.castShadow = on && RIG[i].shadow));
+  }
+
   /** Mount the lamps beside the camera and point them at what it is looking at. */
   update(camera: THREE.Vector3, subject: THREE.Vector3): void {
     const dist = camera.distanceTo(subject);

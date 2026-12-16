@@ -18,6 +18,8 @@ export interface BodyDrive {
   shocked: boolean;
   /** 0..1 progress of wriggling free; loosens the knot. */
   recover: number;
+  /** 0..1: how badly poisoned. A poisoned eel twitches as it swims. */
+  stress?: number;
 }
 
 export const BODY = {
@@ -99,6 +101,7 @@ export class Body {
   private tumble = 0;
   /** 0..1: how much of the swimming wave is allowed. Returns slowly after a knot. */
   private swim = 1;
+  private stress = 0;
 
   constructor(private floor: (x: number) => number) {
     this.reset(0, 0);
@@ -131,6 +134,7 @@ export class Body {
     // Waving a body that is still coiled crumples it, so let it straighten out first.
     this.swim = d.shocked ? 0 : this.swim + (1 - this.swim) * ease(1.3);
 
+    this.stress = d.stress ?? 0;
     this.follow(dt, d);
     if (this.knot > 0.001) this.tie(dt, d);
     this.addWave();
@@ -235,7 +239,9 @@ export class Body {
       const tx = a.x - b.x;
       const ty = a.y - b.y;
       const tl = Math.hypot(tx, ty) || 1;
-      const off = amp * (0.1 + 0.9 * t ** 1.6) * Math.sin(this.phase - Math.PI * 2 * BODY.waves * t);
+      const twitch = this.stress * this.swim * 0.06 * t * Math.sin(this.phase * 5.1 + i * 0.45) * Math.sin(this.phase * 1.7);
+      const off =
+        amp * (0.1 + 0.9 * t ** 1.6) * Math.sin(this.phase - Math.PI * 2 * BODY.waves * t) + twitch;
       const c = this.centre[i];
       c.x = s[i].x + (-ty / tl) * cr * off;
       c.y = s[i].y + (tx / tl) * cr * off;

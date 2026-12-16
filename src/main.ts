@@ -1,3 +1,4 @@
+import { Sound } from './audio';
 import { Renderer } from './render';
 import { CFG, Sim, groundY, type Input } from './sim';
 
@@ -5,6 +6,7 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 
 const sim = new Sim();
 const renderer = new Renderer($<HTMLCanvasElement>('view'));
+const sound = new Sound();
 // Handy for poking at the game from the browser console.
 Object.assign(window, { sim, view: renderer });
 
@@ -25,7 +27,11 @@ let pointer: { x: number; y: number } | null = null;
 let overAt: number | null = null;
 
 function press(): void {
-  if (sim.phase === 'playing') wrigglePressed = true;
+  sound.start(); // browsers only allow sound to begin from a key press or click
+  if (sim.phase === 'playing') {
+    wrigglePressed = true;
+    if (sim.shocked) sound.cue('wriggle', sim.recover);
+  }
   // Mashing through a shock must not skip straight past the game-over screen.
   else if (overAt === null || performance.now() - overAt > 900) sim.start();
 }
@@ -35,6 +41,7 @@ window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
   keys.add(e.code);
   if (e.code === 'Space' || e.code === 'Enter') press();
+  if (e.code === 'KeyM') pop(sound.toggleMute() ? 'Sound off' : 'Sound on', 'good');
 });
 window.addEventListener('keyup', (e) => keys.delete(e.code));
 window.addEventListener('blur', () => keys.clear());
@@ -49,6 +56,7 @@ window.addEventListener('pointermove', (e) => {
 window.addEventListener('pointerup', () => (pointer = null));
 window.addEventListener('pointercancel', () => (pointer = null));
 window.addEventListener('resize', () => renderer.resize());
+document.addEventListener('visibilitychange', () => sound.setActive(!document.hidden));
 
 function readInput(): Input {
   const down = (...codes: string[]) => codes.some((c) => keys.has(c));
@@ -96,14 +104,37 @@ function pop(text: string, cls: string): void {
   hud.pop.className = `show ${cls}`;
 }
 
+let wasInBrine = false;
+
 function handleEvents(): void {
   for (const e of sim.events) {
-    if (e.type === 'bank') pop(`+${e.value}${e.combo > 1 ? `  (×${e.combo})` : ''}`, 'good');
-    else if (e.type === 'shock') pop(e.lost > 0 ? `SHOCK  −${e.lost} haul lost` : 'SHOCK', 'bad');
-    else if (e.type === 'recover') pop('Free! Get out!', 'good');
+    if (e.type === 'bank') {
+      pop(`+${e.value}${e.combo > 1 ? `  (×${e.combo})` : ''}`, 'good');
+      sound.cue('bank', e.combo);
+    } else if (e.type === 'shock') {
+      pop(e.lost > 0 ? `SHOCK  −${e.lost} haul lost` : 'SHOCK', 'bad');
+      sound.cue('shock');
+      renderer.kick(0.35);
+    } else if (e.type === 'recover') {
+      pop('Free! Get out!', 'good');
+      sound.cue('recover');
+    } else if (e.type === 'eat') {
+      sound.cue('eat');
+      renderer.kick(0.04);
+    } else if (e.type === 'stolen') {
+      if (e.value >= 3) pop(`A rival took the ${e.value >= 6 ? 'crab' : 'fish'}`, 'bad');
+      sound.cue('stolen');
+    }
   }
   sim.events.length = 0;
-  if (sim.phase === 'over' && overAt === null) overAt = performance.now();
+  // Crossing the surface, either way, makes a splash.
+  const inBrine = sim.phase === 'playing' && sim.inBrine;
+  if (inBrine !== wasInBrine && sim.phase === 'playing') sound.cue('splash');
+  wasInBrine = inBrine;
+  if (sim.phase === 'over' && overAt === null) {
+    overAt = performance.now();
+    sound.cue(sim.endReason === 'pickled' ? 'pickled' : 'timeup');
+  }
   if (sim.phase === 'playing') overAt = null;
   if (sim.phase === 'over' && sim.score > best) {
     best = sim.score;
@@ -150,8 +181,9 @@ function drawHud(): void {
       `<h1>BRINE POOL</h1>` +
       `<p>Dive into the brine, eat, and get back out to bank it.<br>` +
       `Deeper food is worth more, but the brine poisons you faster.<br>` +
-      `Dive again before you fully recover to build a multiplier.</p>` +
-      `<p class="keys">Move: WASD / arrows, or hold the mouse<br>In shock: mash SPACE or click</p>` +
+      `Dive again before you fully recover to build a multiplier.<br>` +
+      `You are not the only eel here.</p>` +
+      `<p class="keys">Move: WASD / arrows, or hold the mouse<br>In shock: mash SPACE or click<br>Sound on or off: M</p>` +
       `<p class="go">Press SPACE or click to start</p>`;
   } else if (sim.phase === 'over') {
     html =
@@ -188,6 +220,13 @@ function frame(now: number): void {
   }
   handleEvents();
   drawHud();
+  sound.update({
+    playing: sim.phase === 'playing',
+    inBrine: sim.inBrine,
+    tox: sim.tox,
+    shocked: sim.shocked,
+    speed: Math.hypot(sim.head.vx, sim.head.vy),
+  });
   renderer.draw(sim, dt);
   requestAnimationFrame(frame);
 }

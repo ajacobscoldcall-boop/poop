@@ -165,3 +165,43 @@ describe('body', () => {
     expect(spread(sim)).toBeGreaterThan(BODY.length * 0.8);
   });
 });
+
+describe('rivals', () => {
+  it('dive for carcasses, eat some, and always make it back to clear water', () => {
+    const sim = new Sim(seeded());
+    sim.start();
+    const stolen: number[] = [];
+    let shocks = 0;
+    let wasShocked = false;
+    for (let i = 0; i < 70 / DT; i++) {
+      sim.step(DT, idle);
+      for (const e of sim.events) if (e.type === 'stolen') stolen.push(e.value);
+      sim.events.length = 0;
+      const now = sim.rivals.some((r) => r.shocked);
+      if (now && !wasShocked) shocks++;
+      wasShocked = now;
+      for (const r of sim.rivals) {
+        expect(r.head.y).toBeGreaterThanOrEqual(groundY(r.head.x));
+        expect(Math.abs(r.head.x)).toBeLessThanOrEqual(CFG.halfWidth);
+      }
+    }
+    expect(stolen.length).toBeGreaterThan(4);
+    // They are cautious: shock is the exception, not the routine.
+    expect(shocks).toBeLessThan(stolen.length);
+    // Left alone at the end, nobody stays stuck in the brine.
+    sim.time = 1e9;
+    sim.foods.forEach((f) => (f.respawn = 1e9));
+    run(sim, 12, idle);
+    for (const r of sim.rivals) expect(r.head.y).toBeGreaterThan(0);
+  });
+
+  it('never go for the same carcass at once', () => {
+    const sim = new Sim(seeded());
+    sim.start();
+    for (let i = 0; i < 60 / DT; i++) {
+      sim.step(DT, idle);
+      const [a, b] = sim.rivals;
+      if (a.target) expect(a.target).not.toBe(b.target);
+    }
+  });
+});
