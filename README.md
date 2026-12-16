@@ -3,11 +3,13 @@
 A game about a cutthroat eel scavenging in a deep-sea brine pool. Dive into
 the brine to eat, and get back out before the salt sends you into toxic shock.
 
-The game rules are in place, the eel is modelled, and the scene is lit the
-way deep-sea footage is: the camera is an ROV inside the basin, and its two
-lamps are the only light. The water carries lit haze and marine snow, and the
-brine has a surface that ripples when the eel breaks it. Food is still a
-grey-box stand-in, and there is no post-processing yet.
+The game is made to look like footage from a deep-sea ROV. The camera sits
+inside the basin and its two lamps are the only light. Around the pool are
+mussel beds, bacterial mats and carbonate rocks; in it, the pickled carcasses
+the eel has come to eat. The picture is finished with lens distortion, colour
+fringing, bloom, vignette and sensor grain, under a telemetry overlay.
+
+Still to come: sound, a second source of pressure, and tuning.
 
 ## Run
 
@@ -41,5 +43,8 @@ npm run dev
 - `src/terrain.ts` shapes the seafloor basin; on the swim plane it matches the collision profile.
 - `src/brine.ts` is the brine surface and its ripple simulation.
 - `src/water.ts` is the lit haze and the marine snow.
+- `src/mussels.ts` places the mussel beds and rocks around the shoreline.
+- `src/carcass.ts` models the three kinds of food.
+- `src/post.ts` is the camera treatment applied to the finished picture.
 - `src/render.ts` puts the scene together and aims the camera.
 - `src/main.ts` wires up input, the HUD and the game loop.

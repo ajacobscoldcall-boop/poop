@@ -24,39 +24,128 @@ body {
   pointer-events: none;
 }
 
+/* On-screen display, in the style of an ROV video feed. */
+.osd {
+  position: absolute;
+  color: #e9f1ea;
+  text-shadow: 0 0 6px rgba(0, 0, 0, 0.9), 0 0 2px rgba(0, 0, 0, 0.9);
+  letter-spacing: 0.06em;
+}
+
 .label {
-  display: block;
+  display: inline-block;
+  min-width: 5.2em;
   font-size: 11px;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
-  opacity: 0.6;
+  opacity: 0.65;
+}
+
+#feed {
+  top: 22px;
+  left: 30px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.rec {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: #ff4438;
+  animation: blink 1.6s steps(1) infinite;
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0.15;
+  }
+}
+
+#telemetry {
+  top: 22px;
+  right: 30px;
+  font-size: 13px;
+  line-height: 1.6;
+  text-align: right;
+}
+
+#telemetry .label {
+  min-width: 0;
+  margin-right: 12px;
+}
+
+#telemetry span:last-child {
+  display: inline-block;
+  min-width: 6.5em;
 }
 
 #stats {
-  position: absolute;
-  top: 16px;
-  left: 20px;
-  display: flex;
-  gap: 28px;
-  font-size: 26px;
+  left: 30px;
+  bottom: 24px;
+  font-size: 20px;
+  line-height: 1.35;
 }
 
 #clock {
-  position: absolute;
-  top: 16px;
-  right: 20px;
+  right: 30px;
+  bottom: 24px;
+  font-size: 20px;
   text-align: right;
-  font-size: 26px;
 }
 
-#depth {
-  display: block;
-  font-size: 12px;
-  opacity: 0.7;
+#clock .label {
+  min-width: 0;
+  margin-right: 12px;
+}
+
+.corner {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  border: 0 solid rgba(233, 241, 234, 0.55);
+}
+
+.corner.tl {
+  top: 12px;
+  left: 12px;
+  border-width: 1px 0 0 1px;
+}
+
+.corner.tr {
+  top: 12px;
+  right: 12px;
+  border-width: 1px 1px 0 0;
+}
+
+.corner.bl {
+  bottom: 12px;
+  left: 12px;
+  border-width: 0 0 1px 1px;
+}
+
+.corner.br {
+  bottom: 12px;
+  right: 12px;
+  border-width: 0 1px 1px 0;
+}
+
+#reticle {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 26px;
+  height: 26px;
+  transform: translate(-50%, -50%);
+  opacity: 0.3;
+  background:
+    linear-gradient(#e9f1ea, #e9f1ea) center / 100% 1px no-repeat,
+    linear-gradient(#e9f1ea, #e9f1ea) center / 1px 100% no-repeat;
 }
 
 #tox {
-  position: absolute;
   left: 50%;
   bottom: 22px;
   width: min(520px, 80vw);
@@ -64,7 +153,7 @@ body {
 }
 
 .bar {
-  height: 14px;
+  height: 10px;
   margin-top: 4px;
   border: 1px solid rgba(255, 255, 255, 0.45);
   background: rgba(0, 0, 0, 0.4);
@@ -156,5 +245,21 @@ body {
   100% {
     opacity: 0;
     transform: translate(-50%, -20px);
+  }
+}
+
+/* On a narrow screen there is only room for the readouts the game needs. */
+@media (max-width: 720px) {
+  #feed,
+  #telemetry,
+  #reticle {
+    display: none;
+  }
+
+  #stats,
+  #clock {
+    top: 20px;
+    bottom: auto;
+    font-size: 16px;
   }
 }

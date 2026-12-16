@@ -4,19 +4,37 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
     <title>Brine Pool</title>
-    <meta name="claude:search" content="Brine Pool is a grey-box prototype of an arcade game. You steer an eel into a toxic deep-sea brine pool to eat food, then swim back out to bank it before toxicity sends you into shock. It is a side-on 3D view made of plain shapes, played with the keyboard or mouse in 75-second score-attack runs." />
+    <meta name="claude:search" content="Brine Pool is an arcade game about an eel scavenging in a toxic deep-sea brine pool. You steer the eel into the brine to eat carcasses, then swim back out to bank them before toxicity sends you into shock. It is a dark, realistic 3D scene styled as footage from an underwater robot camera, played with the keyboard or mouse in 75-second score-attack runs." />
     <link rel="stylesheet" href="./src/style.css" />
   </head>
   <body>
     <canvas id="view"></canvas>
     <div id="hud">
-      <div id="stats">
+      <div class="corner tl"></div>
+      <div class="corner tr"></div>
+      <div class="corner bl"></div>
+      <div class="corner br"></div>
+      <div id="reticle"></div>
+
+      <div id="feed" class="osd">
+        <div><span class="rec"></span>REC &nbsp;ROV CAM A</div>
+        <div id="tele-clock"></div>
+      </div>
+      <div id="telemetry" class="osd">
+        <div><span class="label">Depth</span><span id="tele-depth"></span></div>
+        <div><span class="label">Alt</span><span id="tele-alt"></span></div>
+        <div><span class="label">Hdg</span><span id="tele-hdg"></span></div>
+        <div><span class="label">Sal</span><span id="tele-sal"></span></div>
+        <div><span class="label">Temp</span><span id="tele-temp"></span></div>
+      </div>
+
+      <div id="stats" class="osd">
         <div><span class="label">Score</span><span id="score">0</span></div>
         <div><span class="label">Haul</span><span id="haul">0</span></div>
-        <div><span class="label">Multiplier</span><span id="combo">×1</span></div>
+        <div><span class="label">Mult</span><span id="combo">×1</span></div>
       </div>
-      <div id="clock"><span id="time">75</span><span id="depth"></span></div>
-      <div id="tox">
+      <div id="clock" class="osd"><span class="label">Time</span><span id="time">75</span></div>
+      <div id="tox" class="osd">
         <span class="label">Toxicity</span>
         <div class="bar"><div id="tox-fill"></div></div>
       </div>

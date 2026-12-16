@@ -56,17 +56,39 @@ export function buildTerrain(): THREE.Mesh {
   geo.translate(0, 0, centreZ);
   const pos = geo.attributes.position;
   const uv = geo.attributes.uv;
+  const colours = new Float32Array(pos.count * 3);
+  const size = 256;
+  const mottle = noiseField(size, 5);
+  const patches = noiseField(size, 61);
+  const sample = (field: Float32Array, x: number, z: number) => {
+    const u = ((Math.floor(x * 5) % size) + size) % size;
+    const v = ((Math.floor(z * 5) % size) + size) % size;
+    return field[v * size + u];
+  };
+  const silt = new THREE.Color(0x968a78);
+  const dark = new THREE.Color(0x5f574b);
+  const mat = new THREE.Color(0xd8d2bd);
+  const c = new THREE.Color();
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i);
     const z = pos.getZ(i);
     pos.setY(i, terrainY(x, z));
     uv.setXY(i, x * 0.3, z * 0.3);
+    const r = Math.hypot(x, z * POOL_SQUASH);
+    c.lerpColors(dark, silt, sample(mottle, x, z));
+    // The floor under the brine is stained darker.
+    c.multiplyScalar(0.72 + 0.28 * smoothstep(8, 11, r));
+    // Pale bacterial mats grow in patches along the shoreline.
+    const band = smoothstep(9.8, 10.8, r) * (1 - smoothstep(11.8, 13.6, r));
+    c.lerp(mat, 0.75 * band * smoothstep(0.42, 0.6, sample(patches, x * 0.6, z * 0.6)));
+    colours.set([c.r, c.g, c.b], i * 3);
   }
+  geo.setAttribute('color', new THREE.BufferAttribute(colours, 3));
   geo.computeVertexNormals();
   const mesh = new THREE.Mesh(
     geo,
     new THREE.MeshStandardMaterial({
-      color: 0x8d8272,
+      vertexColors: true,
       roughness: 0.95,
       normalMap: sedimentNormals(),
       normalScale: new THREE.Vector2(0.8, 0.8),

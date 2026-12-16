@@ -1,5 +1,5 @@
 import { Renderer } from './render';
-import { CFG, Sim, type Input } from './sim';
+import { CFG, Sim, groundY, type Input } from './sim';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -77,7 +77,12 @@ const hud = {
   haul: $('haul'),
   combo: $('combo'),
   time: $('time'),
-  depth: $('depth'),
+  clock: $('tele-clock'),
+  depth: $('tele-depth'),
+  alt: $('tele-alt'),
+  hdg: $('tele-hdg'),
+  sal: $('tele-sal'),
+  temp: $('tele-temp'),
   toxFill: $('tox-fill'),
   tox: $('tox'),
   message: $('message'),
@@ -110,12 +115,31 @@ function handleEvents(): void {
   }
 }
 
+/** Metres per world unit: the eel is a little under a metre long. */
+const METRES = 0.12;
+const SURFACE_DEPTH = 1021.4;
+
+/** Readouts as an ROV would show them, taken at the eel's head. */
+function drawTelemetry(): void {
+  const { x, y } = sim.head;
+  // Salt and heat jump across the interface, then keep rising towards the floor.
+  const inBrine = Math.max(0, Math.min(1, -y / 0.5));
+  const salinity = 35 + inBrine * (180 + 65 * sim.depthFrac);
+  const temperature = 4.4 + inBrine * (11.5 + 3.2 * sim.depthFrac);
+  hud.clock.textContent = new Date().toISOString().slice(0, 19).replace('T', ' ') + ' UTC';
+  hud.depth.textContent = `${(SURFACE_DEPTH - y * METRES).toFixed(2)} m`;
+  hud.alt.textContent = `${Math.max(0, (y - groundY(x)) * METRES).toFixed(2)} m`;
+  hud.hdg.textContent = `${(((274 + x * 0.9) % 360) + 360) % 360 | 0}°`.padStart(4, '0');
+  hud.sal.textContent = `${salinity.toFixed(0)} psu`;
+  hud.temp.textContent = `${temperature.toFixed(1)} °C`;
+}
+
 function drawHud(): void {
   hud.score.textContent = String(sim.score);
   hud.haul.textContent = String(sim.haul);
   hud.combo.textContent = `×${sim.combo}`;
   hud.time.textContent = sim.time.toFixed(0);
-  hud.depth.textContent = sim.inBrine ? `${(-sim.head.y).toFixed(1)} m in brine` : 'clear water';
+  drawTelemetry();
   hud.toxFill.style.width = `${sim.tox}%`;
   hud.tox.classList.toggle('warn', sim.tox >= CFG.impairFrom);
   hud.tox.classList.toggle('shock', sim.shocked);

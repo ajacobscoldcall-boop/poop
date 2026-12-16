@@ -1,11 +1,13 @@
 // Renderer. The camera is the ROV: it sits inside the basin, looks across
-// the pool at the eel, and carries the only lights in the scene. Food is
-// still a grey-box stand-in.
+// the pool at the eel, and carries the only lights in the scene.
 
 import * as THREE from 'three';
 import { BrineSurface } from './brine';
+import { buildCarcass } from './carcass';
 import { EelMesh } from './eel';
 import { Lamps } from './lamps';
+import { buildShoreLife } from './mussels';
+import { Post } from './post';
 import { CFG, type Sim } from './sim';
 import { buildTerrain } from './terrain';
 import { Water } from './water';
@@ -27,6 +29,7 @@ export class Renderer {
   private water = new Water(this.lamps);
   private brine = new BrineSurface(this.lamps);
   private eel = new EelMesh();
+  private post: Post;
   private foods: THREE.Mesh[] = [];
   private tmp = new THREE.Vector3();
   private subject = new THREE.Vector3();
@@ -47,23 +50,26 @@ export class Renderer {
     // Water swallows light with distance, so far things sink into the dark.
     this.scene.fog = new THREE.FogExp2(DARK, 0.022);
 
-    this.scene.add(buildTerrain(), this.brine.mesh, this.water.group, this.eel.group);
-
-    const box = new THREE.BoxGeometry(1, 1, 1);
+    this.scene.add(
+      buildTerrain(),
+      buildShoreLife(),
+      this.brine.mesh,
+      this.water.group,
+      this.eel.group,
+    );
     for (const value of CFG.foodValues) {
-      const colour = value >= 6 ? 0xff7a3c : value >= 3 ? 0xffb347 : 0xffe08a;
-      const m = new THREE.Mesh(box, new THREE.MeshStandardMaterial({ color: colour }));
-      m.scale.setScalar(0.3 + 0.07 * value);
-      m.castShadow = true;
+      const m = buildCarcass(value);
       this.scene.add(m);
       this.foods.push(m);
     }
 
+    this.post = new Post(this.renderer, this.scene, this.camera);
     this.resize();
   }
 
   resize(): void {
     this.renderer.setSize(window.innerWidth, window.innerHeight, false);
+    this.post.setSize(window.innerWidth, window.innerHeight, this.pixelRatio);
     this.camera.aspect = window.innerWidth / window.innerHeight;
     this.snap = true;
   }
@@ -131,10 +137,17 @@ export class Renderer {
     sim.foods.forEach((f, i) => {
       const m = this.foods[i];
       m.visible = f.respawn <= 0;
-      m.position.set(f.x, f.y, 0);
-      m.rotation.set(sim.clock * 0.4 + i, sim.clock * 0.3 + i * 2, 0);
+      if (f.value >= 6) {
+        // Crabs lie where they died, on the floor of the pool.
+        m.position.set(f.x, f.y - 0.22, 0);
+        m.rotation.set(0, f.x * 12.9, 0);
+      } else {
+        // Lighter remains hang in the dense brine, turning slowly.
+        m.position.set(f.x, f.y + 0.05 * Math.sin(this.time * 0.7 + i), 0);
+        m.rotation.set(this.time * 0.11 + i, this.time * 0.07 + i * 2, f.x);
+      }
     });
 
-    this.renderer.render(this.scene, this.camera);
+    this.post.render(this.time);
   }
 }
