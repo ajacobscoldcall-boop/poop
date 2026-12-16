@@ -1,108 +1,60 @@
-// Renderer. The pool is still grey-box shapes; the eel is the real thing.
-// The camera looks side-on at a cut-away of the pool and follows the eel.
+// Renderer. The camera is the ROV: it sits inside the basin, looks across
+// the pool at the eel, and carries the only lights in the scene. Food is
+// still a grey-box stand-in.
 
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { BrineSurface } from './brine';
 import { EelMesh } from './eel';
-import { CFG, groundY, type Sim } from './sim';
+import { Lamps } from './lamps';
+import { CFG, type Sim } from './sim';
+import { buildTerrain } from './terrain';
+import { Water } from './water';
 
-const DEPTH_BACK = -8;
 const VIEW_HALF_W = CFG.halfWidth + 1.5;
 /** Half the height of the view, in world units, in play and on the title screen. */
 const PLAY_HALF_H = 6.5;
 const TITLE_HALF_H = 2.4;
 const VIEW_BOTTOM = -8.2;
 const VIEW_TOP = 9.6;
-
-function profileShape(halfWidth: number, closeAtY: number): THREE.Shape {
-  const shape = new THREE.Shape();
-  const step = 0.25;
-  shape.moveTo(-halfWidth, groundY(-halfWidth));
-  for (let x = -halfWidth + step; x <= halfWidth + 1e-6; x += step) {
-    shape.lineTo(x, groundY(x));
-  }
-  shape.lineTo(halfWidth, closeAtY);
-  shape.lineTo(-halfWidth, closeAtY);
-  shape.closePath();
-  return shape;
-}
+/** No sunlight reaches this depth; anything the lamps miss is black. */
+const DARK = 0x00030a;
 
 export class Renderer {
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
   private camera = new THREE.PerspectiveCamera(50, 1, 0.1, 200);
+  private lamps = new Lamps(this.scene);
+  private water = new Water(this.lamps);
+  private brine = new BrineSurface(this.lamps);
   private eel = new EelMesh();
   private foods: THREE.Mesh[] = [];
   private tmp = new THREE.Vector3();
+  private subject = new THREE.Vector3();
   private halfH = TITLE_HALF_H;
   private centre = new THREE.Vector2();
   private snap = true;
+  private time = 0;
+  private pixelRatio = Math.min(window.devicePixelRatio, 1.5);
+  private slowFor = 0;
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    this.scene.background = new THREE.Color(0x0b1420);
-
+    this.renderer.setPixelRatio(this.pixelRatio);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.scene.background = new THREE.Color(DARK);
+    // Water swallows light with distance, so far things sink into the dark.
+    this.scene.fog = new THREE.FogExp2(DARK, 0.022);
 
-    // Stand-in lighting until the ROV lights arrive: a key light from the
-    // camera's side, a cool rim light, and dim surroundings for the wet
-    // skin to reflect.
-    this.scene.add(new THREE.AmbientLight(0xffffff, 0.35));
-    const key = new THREE.DirectionalLight(0xfff4e6, 2.6);
-    key.position.set(-5, 9, 14);
-    this.scene.add(key);
-    const rim = new THREE.DirectionalLight(0x6fa8d8, 1.4);
-    rim.position.set(8, -3, -6);
-    this.scene.add(rim);
-    const pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.scene.environmentIntensity = 0.3;
-    pmrem.dispose();
-
-    // Seafloor, cut away just behind the plane the eel swims in.
-    const ground = new THREE.Mesh(
-      new THREE.ExtrudeGeometry(profileShape(VIEW_HALF_W + 30, -80), {
-        depth: -0.3 - DEPTH_BACK,
-        bevelEnabled: false,
-      }),
-      new THREE.MeshStandardMaterial({ color: 0x4a4f57, roughness: 1 }),
-    );
-    ground.position.z = DEPTH_BACK;
-    this.scene.add(ground);
-
-    // The brine fills the bowl up to y = 0 and surrounds the swim plane.
-    const brine = new THREE.Mesh(
-      new THREE.ExtrudeGeometry(profileShape(CFG.poolHalfWidth, 0), {
-        depth: 1.5 - DEPTH_BACK,
-        bevelEnabled: false,
-      }),
-      new THREE.MeshBasicMaterial({
-        color: 0x8f9a3a,
-        transparent: true,
-        opacity: 0.32,
-        depthWrite: false,
-      }),
-    );
-    brine.position.z = DEPTH_BACK;
-    brine.renderOrder = 2;
-    this.scene.add(brine);
-
-    const surface = new THREE.Mesh(
-      new THREE.BoxGeometry(CFG.poolHalfWidth * 2, 0.06, 1.5 - DEPTH_BACK),
-      new THREE.MeshBasicMaterial({ color: 0xe6edb0, transparent: true, opacity: 0.55 }),
-    );
-    surface.position.set(0, 0, (1.5 + DEPTH_BACK) / 2);
-    surface.renderOrder = 3;
-    this.scene.add(surface);
-
-    this.scene.add(this.eel.group);
+    this.scene.add(buildTerrain(), this.brine.mesh, this.water.group, this.eel.group);
 
     const box = new THREE.BoxGeometry(1, 1, 1);
     for (const value of CFG.foodValues) {
       const colour = value >= 6 ? 0xff7a3c : value >= 3 ? 0xffb347 : 0xffe08a;
       const m = new THREE.Mesh(box, new THREE.MeshStandardMaterial({ color: colour }));
       m.scale.setScalar(0.3 + 0.07 * value);
+      m.castShadow = true;
       this.scene.add(m);
       this.foods.push(m);
     }
@@ -154,8 +106,26 @@ export class Renderer {
     this.camera.updateMatrixWorld();
   }
 
+  /** If frames are taking too long, render fewer pixels rather than stutter. */
+  private adapt(dt: number): void {
+    this.slowFor = dt > 1 / 40 ? this.slowFor + dt : 0;
+    if (this.slowFor > 1.5 && this.pixelRatio > 0.5) {
+      this.pixelRatio = Math.max(0.5, this.pixelRatio * 0.75);
+      this.renderer.setPixelRatio(this.pixelRatio);
+      this.resize();
+      this.snap = false;
+      this.slowFor = 0;
+    }
+  }
+
   draw(sim: Sim, dt: number): void {
+    this.adapt(dt);
+    this.time += dt;
     this.aim(sim, dt);
+    this.subject.set(this.centre.x, this.centre.y, 0);
+    this.lamps.update(this.camera.position, this.subject);
+    this.water.update(this.time, this.camera, this.renderer.domElement.height);
+    this.brine.update(dt, this.time, sim.body);
     this.eel.update(sim.body, sim.tox);
 
     sim.foods.forEach((f, i) => {

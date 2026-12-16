@@ -3,15 +3,11 @@
 
 import * as THREE from 'three';
 import { BODY, type Body } from './body';
+import { noiseField, smoothstep } from './noise';
 
 const RINGS = 150;
 const SIDES = 18;
 const RADIUS = 0.165;
-
-const smoothstep = (lo: number, hi: number, v: number) => {
-  const t = Math.max(0, Math.min(1, (v - lo) / (hi - lo)));
-  return t * t * (3 - 2 * t);
-};
 
 /**
  * Half-widths of the body at u (0 = snout, 1 = tail tip): [side to side, back to belly].
@@ -25,38 +21,6 @@ function profile(u: number): [number, number] {
   const wide = r * (1.05 - 0.55 * smoothstep(0.1, 0.9, u));
   const tall = r * (0.82 + 0.5 * smoothstep(0.05, 0.5, u));
   return [Math.max(wide, 1e-4), Math.max(tall, 1e-4)];
-}
-
-/** Tileable fractal noise, 0..1, for the skin's mottling and fine texture. */
-function noiseField(size: number, seed: number): Float32Array {
-  const out = new Float32Array(size * size);
-  let amp = 1;
-  let total = 0;
-  for (let cells = 4; cells <= 64; cells *= 2) {
-    const lattice = new Float32Array(cells * cells);
-    for (let i = 0; i < lattice.length; i++) {
-      seed = (seed * 16807) % 2147483647;
-      lattice[i] = seed / 2147483647;
-    }
-    const at = (x: number, y: number) => lattice[(y % cells) * cells + (x % cells)];
-    for (let y = 0; y < size; y++) {
-      for (let x = 0; x < size; x++) {
-        const fx = (x / size) * cells;
-        const fy = (y / size) * cells;
-        const x0 = Math.floor(fx);
-        const y0 = Math.floor(fy);
-        const tx = smoothstep(0, 1, fx - x0);
-        const ty = smoothstep(0, 1, fy - y0);
-        const top = at(x0, y0) + (at(x0 + 1, y0) - at(x0, y0)) * tx;
-        const bot = at(x0, y0 + 1) + (at(x0 + 1, y0 + 1) - at(x0, y0 + 1)) * tx;
-        out[y * size + x] += (top + (bot - top) * ty) * amp;
-      }
-    }
-    total += amp;
-    amp *= 0.55;
-  }
-  for (let i = 0; i < out.length; i++) out[i] /= total;
-  return out;
 }
 
 function skinTextures(): { map: THREE.DataTexture; normalMap: THREE.DataTexture } {
@@ -175,12 +139,13 @@ export class EelMesh {
       // A thin, glossy coat over the skin reads as slime and water.
       clearcoat: 1,
       clearcoatRoughness: 0.15,
-      sheen: 0.4,
+      sheen: 0.15,
       sheenColor: new THREE.Color(0x8fa3b8),
       sheenRoughness: 0.5,
     });
     const mesh = new THREE.Mesh(this.geometry, this.skin);
     mesh.frustumCulled = false; // the bounds change every frame
+    mesh.castShadow = true;
     this.group.add(mesh);
 
     const eyeMat = new THREE.MeshPhysicalMaterial({
