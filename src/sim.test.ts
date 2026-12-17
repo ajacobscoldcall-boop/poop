@@ -74,11 +74,26 @@ describe('scoring', () => {
     expect(sim.combo).toBe(2);
   });
 
-  it('resets the multiplier once toxicity reaches zero', () => {
+  it('raises the multiplier once for every carcass in the haul', () => {
+    const sim = playing();
+    putInBrine(sim, 1);
+    Object.assign(sim.foods[0], { x: 0, y: -1, respawn: 0, value: 3 });
+    Object.assign(sim.foods[1], { x: 0.2, y: -1, respawn: 0, value: 1 });
+    sim.step(DT, idle);
+    expect(sim.haul).toBe(4);
+    for (let i = 0; i < 240 && sim.score === 0; i++) sim.step(DT, up);
+    expect(sim.score).toBe(4);
+    expect(sim.combo).toBe(3);
+  });
+
+  it('keeps the multiplier through a short spell at zero toxicity, then resets it', () => {
     const sim = playing();
     sim.combo = 4;
     sim.tox = 5;
     run(sim, 1, idle);
+    expect(sim.tox).toBe(0);
+    expect(sim.combo).toBe(4);
+    run(sim, 1.5, idle);
     expect(sim.combo).toBe(1);
   });
 });

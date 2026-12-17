@@ -30,8 +30,8 @@ npm run dev
 - Move with WASD or the arrow keys, or hold the mouse (or a finger) to steer towards it.
 - Food eaten in the brine is your haul. It only scores once you swim back out.
 - Deeper food is worth more, but toxicity climbs faster the deeper you go.
-- Banking a haul raises your multiplier. It resets if toxicity drops to zero,
-  so dive again before you have fully recovered.
+- Banking a haul raises your multiplier by one for each carcass in it. It resets
+  after 1.5 seconds at zero toxicity, so dive again soon after you recover.
 - Above half toxicity your steering starts to drift and twitch.
 - Rival eels dive for the same food. Sometimes they overstay and go into shock themselves.
 - Press M to turn sound on or off.

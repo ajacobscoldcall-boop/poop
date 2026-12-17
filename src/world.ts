@@ -35,6 +35,8 @@ export const CFG = {
   eatRadius: 0.9,
   respawnSeconds: 4,
   bankHeight: 0.4,
+  /** Seconds at zero toxicity before the multiplier resets. */
+  comboGrace: 1.5,
   maxCombo: 8,
   /** Value of each food slot; higher values sit deeper. */
   foodValues: [1, 1, 1, 3, 3, 6, 6],

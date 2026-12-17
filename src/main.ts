@@ -180,7 +180,8 @@ function drawHud(): void {
       `<h1>BRINE POOL</h1>` +
       `<p>Dive into the brine, eat, and get back out to bank it.<br>` +
       `Deeper food is worth more, but the brine poisons you faster.<br>` +
-      `Dive again before you fully recover to build a multiplier.<br>` +
+      `Every carcass you bring out raises your multiplier.<br>` +
+      `Rest too long and it resets.<br>` +
       `You are not the only eel here.</p>` +
       `<p class="keys">Move: WASD / arrows, or hold the mouse<br>In shock: mash SPACE or click<br>Sound on or off: M</p>` +
       `<p class="go">Press SPACE or click to start</p>`;

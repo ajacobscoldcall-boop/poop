@@ -42,6 +42,8 @@ export class Sim {
   score = 0;
   /** Food eaten this dive, not yet banked. */
   haul = 0;
+  /** Carcasses in the haul: each one raises the multiplier when banked. */
+  bites = 0;
   combo = 1;
   tox = 0;
   shocked = false;
@@ -49,6 +51,8 @@ export class Sim {
   recover = 0;
   /** How long the eel has lain on the floor in shock. */
   private floorTime = 0;
+  /** Seconds spent fully recovered; the multiplier survives a short spell of it. */
+  clean = 0;
   head = { x: 0, y: 0, vx: 0, vy: 0 };
   heading = 0;
   body = new Body(groundY);
@@ -74,8 +78,10 @@ export class Sim {
     this.endReason = null;
     this.time = CFG.runSeconds;
     this.clock = 0;
+    this.clean = 0;
     this.score = 0;
     this.haul = 0;
+    this.bites = 0;
     this.combo = 1;
     this.tox = 0;
     this.shocked = false;
@@ -141,9 +147,12 @@ export class Sim {
       this.tox -= CFG.toxRecover * dt;
     }
     if (this.tox <= 0) {
-      // Fully recovered: the chain of dips is broken.
+      // Fully recovered: the chain of dips breaks unless the eel dives again soon.
       this.tox = 0;
-      this.combo = 1;
+      this.clean += dt;
+      if (this.clean > CFG.comboGrace) this.combo = 1;
+    } else {
+      this.clean = 0;
     }
     if (this.tox >= 100) {
       this.tox = 100;
@@ -153,6 +162,7 @@ export class Sim {
         this.floorTime = 0;
         this.events.push({ type: 'shock', lost: this.haul });
         this.haul = 0;
+        this.bites = 0;
         this.combo = 1;
       }
     }
@@ -252,6 +262,7 @@ export class Sim {
         }
       } else if (!this.shocked && Math.hypot(f.x - h.x, f.y - h.y) < CFG.eatRadius) {
         this.haul += f.value;
+        this.bites++;
         f.respawn = CFG.respawnSeconds;
         this.events.push({ type: 'eat', value: f.value });
       }
@@ -261,8 +272,9 @@ export class Sim {
       const value = this.haul * this.combo;
       this.score += value;
       this.events.push({ type: 'bank', value, combo: this.combo });
+      this.combo = Math.min(this.combo + this.bites, CFG.maxCombo);
       this.haul = 0;
-      this.combo = Math.min(this.combo + 1, CFG.maxCombo);
+      this.bites = 0;
     }
   }
 
