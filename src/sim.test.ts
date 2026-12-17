@@ -144,6 +144,23 @@ describe('toxic shock', () => {
     expect(sim.tox).toBeLessThan(100);
     expect(sim.phase).toBe('playing');
   });
+
+  it('takes more wriggling to escape each later shock', () => {
+    const presses = (earlier: number): number => {
+      const sim = playing();
+      sim.shocks = earlier;
+      putInBrine(sim, 1);
+      sim.tox = 99.95;
+      sim.step(DT, idle);
+      let n = 0;
+      while (sim.shocked && n < 100) {
+        sim.step(DT, { x: 0, y: 0, wriggle: true });
+        n++;
+      }
+      return n;
+    };
+    expect(presses(2)).toBeGreaterThan(presses(0));
+  });
 });
 
 describe('run', () => {

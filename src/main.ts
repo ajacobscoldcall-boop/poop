@@ -208,7 +208,8 @@ function drawHud(): void {
       `<p class="go">Press SPACE or click to dive again</p>`;
   } else if (sim.shocked) {
     html =
-      `<h2>TOXIC SHOCK</h2><p>Mash SPACE to wriggle free before you settle on the bottom</p>` +
+      `<h2>TOXIC SHOCK${sim.shocks > 1 ? ` ×${sim.shocks}` : ''}</h2>` +
+      `<p>Mash SPACE to wriggle free before you settle on the bottom${sim.shocks > 1 ? '<br>You are weaker each time' : ''}</p>` +
       `<div class="bar"><div style="width:${Math.min(100, sim.recover * 100)}%"></div></div>`;
   }
   if (hud.message.innerHTML !== html) hud.message.innerHTML = html;

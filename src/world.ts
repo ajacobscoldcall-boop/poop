@@ -26,9 +26,11 @@ export const CFG = {
 
   wriggleGain: 0.13,
   wriggleDecay: 0.18,
-  shockSink: 5,
+  /** Each earlier shock in a run multiplies what a wriggle is worth by this. */
+  shockFatigue: 0.8,
+  shockSink: 8,
   /** Seconds an eel in shock can lie on the pool floor before it is pickled. */
-  floorGrace: 2.5,
+  floorGrace: 2,
   recoverTox: 60,
   recoverKick: 6,
 

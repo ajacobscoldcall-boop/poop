@@ -36,7 +36,8 @@ npm run dev
 - Rival eels dive for the same food. Sometimes they overstay and go into shock themselves.
 - Press M to turn sound on or off.
 - At full toxicity you go into shock: you lose your haul and sink. Mash Space
-  (or click) to wriggle free. Lie on the bottom in shock for more than 2.5 seconds and the run ends.
+  (or click) to wriggle free. Each shock in a run takes more wriggling than the last.
+  Lie on the bottom in shock for more than 2 seconds and the run ends.
 
 ## Layout
 

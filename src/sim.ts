@@ -53,6 +53,8 @@ export class Sim {
   private floorTime = 0;
   /** Seconds spent fully recovered; the multiplier survives a short spell of it. */
   clean = 0;
+  /** Shocks so far this run. */
+  shocks = 0;
   head = { x: 0, y: 0, vx: 0, vy: 0 };
   heading = 0;
   body = new Body(groundY);
@@ -79,6 +81,7 @@ export class Sim {
     this.time = CFG.runSeconds;
     this.clock = 0;
     this.clean = 0;
+    this.shocks = 0;
     this.score = 0;
     this.haul = 0;
     this.bites = 0;
@@ -158,6 +161,7 @@ export class Sim {
       this.tox = 100;
       if (!this.shocked) {
         this.shocked = true;
+        this.shocks++;
         this.recover = 0;
         this.floorTime = 0;
         this.events.push({ type: 'shock', lost: this.haul });
@@ -173,7 +177,8 @@ export class Sim {
     if (this.shocked) {
       // No steering. The body goes limp and sinks until the player wriggles free.
       this.recover = Math.max(0, this.recover - CFG.wriggleDecay * dt);
-      if (input.wriggle) this.recover += CFG.wriggleGain;
+      // Every shock leaves the eel weaker: the first is counted, so it costs nothing extra.
+      if (input.wriggle) this.recover += CFG.wriggleGain * CFG.shockFatigue ** (this.shocks - 1);
       if (this.recover >= 1) {
         this.shocked = false;
         this.recover = 0;
