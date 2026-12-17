@@ -71,6 +71,9 @@ export class EelMesh {
   private normals: THREE.BufferAttribute;
   private skin: THREE.MeshPhysicalMaterial;
   private eyes: THREE.Mesh[] = [];
+  private fins: THREE.Mesh[] = [];
+  private mouth: THREE.Mesh[] = [];
+  private basis = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
   private curve: THREE.CatmullRomCurve3;
   private samples: THREE.Vector3[] = [];
   private healthy: THREE.Color;
@@ -81,6 +84,7 @@ export class EelMesh {
   private L = new THREE.Vector3();
   private D = new THREE.Vector3();
   private v = new THREE.Vector3();
+  private m = new THREE.Matrix4();
 
   /** `tint` darkens or colours the whole skin, to tell one eel from another. */
   constructor(tint = 0xffffff) {
@@ -163,6 +167,31 @@ export class EelMesh {
       this.group.add(eye);
     }
 
+    // A fin: a thin leaf running along +x from its root.
+    const finGeo = new THREE.SphereGeometry(0.5, 10, 8);
+    finGeo.scale(1, 0.05, 0.42);
+    finGeo.translate(0.5, 0, 0);
+    const finMat = new THREE.MeshPhysicalMaterial({
+      color: 0x463e37,
+      roughness: 0.5,
+      clearcoat: 1,
+      clearcoatRoughness: 0.2,
+      transparent: true,
+      opacity: 0.8,
+    });
+    const mouthGeo = new THREE.SphereGeometry(0.5, 10, 6);
+    mouthGeo.scale(1, 0.05, 0.035);
+    const mouthMat = new THREE.MeshStandardMaterial({ color: 0x0c0a09, roughness: 0.8 });
+    for (let i = 0; i < 2; i++) {
+      const fin = new THREE.Mesh(finGeo, finMat);
+      fin.scale.setScalar(0.28);
+      this.fins.push(fin);
+      const line = new THREE.Mesh(mouthGeo, mouthMat);
+      line.scale.setScalar(0.24);
+      this.mouth.push(line);
+      this.group.add(fin, line);
+    }
+
     for (let i = 0; i < BODY.points; i++) this.samples.push(new THREE.Vector3());
     this.curve = new THREE.CatmullRomCurve3(this.samples, false, 'centripetal');
   }
@@ -175,6 +204,10 @@ export class EelMesh {
     const pos = this.positions.array as Float32Array;
     const nor = this.normals.array as Float32Array;
     const eyeRing = Math.round(0.05 * (RINGS - 1));
+    const mouthRing = Math.round(0.02 * (RINGS - 1));
+    const finRing = Math.round(0.115 * (RINGS - 1));
+    const [bx, by, bz] = this.basis;
+    const flutter = 0.2 * Math.sin(performance.now() * 0.004);
 
     for (let j = 0; j < RINGS; j++) {
       const u = j / (RINGS - 1);
@@ -211,6 +244,34 @@ export class EelMesh {
         nor[i + 2] = nz / nl;
       }
 
+      if (j === mouthRing) {
+        // The mouth is a dark line along each side of the snout.
+        this.mouth.forEach((line, e) => {
+          const side = e === 0 ? 1 : -1;
+          line.position
+            .copy(v)
+            .addScaledVector(L, side * wide * 0.97)
+            .addScaledVector(D, -tall * 0.28);
+          line.quaternion.setFromRotationMatrix(this.m.makeBasis(T, L, D));
+        });
+      }
+      if (j === finRing) {
+        // Small pectoral fins trail back and out from behind the head, fanning gently.
+        this.fins.forEach((fin, e) => {
+          const side = e === 0 ? 1 : -1;
+          const out = 0.55 + flutter * side;
+          bx.copy(T).multiplyScalar(-Math.cos(out)).addScaledVector(L, side * Math.sin(out));
+          bx.addScaledVector(D, -0.2).normalize();
+          bz.copy(D).addScaledVector(L, side * 0.8);
+          bz.addScaledVector(bx, -bz.dot(bx)).normalize();
+          by.crossVectors(bz, bx);
+          fin.position
+            .copy(v)
+            .addScaledVector(L, side * wide * 0.85)
+            .addScaledVector(D, -tall * 0.25);
+          fin.quaternion.setFromRotationMatrix(this.m.makeBasis(bx, by, bz));
+        });
+      }
       if (j === eyeRing) {
         // Eyes sit high on the sides of the head.
         this.eyes.forEach((eye, e) => {

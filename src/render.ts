@@ -6,6 +6,7 @@ import { BrineSurface } from './brine';
 import { buildCarcass } from './carcass';
 import { EelMesh } from './eel';
 import { Lamps } from './lamps';
+import { Mirror, NO_REFLECT_LAYER } from './mirror';
 import { buildShoreLife } from './mussels';
 import { Post } from './post';
 import { CFG, type Sim } from './sim';
@@ -27,7 +28,8 @@ export class Renderer {
   private camera = new THREE.PerspectiveCamera(50, 1, 0.1, 200);
   private lamps = new Lamps(this.scene);
   private water = new Water(this.lamps);
-  private brine = new BrineSurface(this.lamps);
+  private mirror = new Mirror();
+  private brine = new BrineSurface(this.lamps, this.mirror);
   private eel = new EelMesh();
   private rivals = CFG.rivalHomes.map((_, i) => new EelMesh([0xb9a48f, 0x9aacb6][i % 2]));
   private post: Post;
@@ -41,6 +43,7 @@ export class Renderer {
   private pixelRatio = Math.min(window.devicePixelRatio, 1.5);
   private slowFor = 0;
   private tier = 0;
+  private frames = 0;
   private shake = 0;
   private stress = 0;
   private shock = 0;
@@ -69,6 +72,7 @@ export class Renderer {
       this.foods.push(m);
     }
 
+    this.camera.layers.enable(NO_REFLECT_LAYER);
     this.post = new Post(this.renderer, this.scene, this.camera);
     this.resize();
   }
@@ -76,6 +80,7 @@ export class Renderer {
   resize(): void {
     this.renderer.setSize(window.innerWidth, window.innerHeight, false);
     this.post.setSize(window.innerWidth, window.innerHeight, this.pixelRatio);
+    this.mirror.setSize(window.innerWidth * this.pixelRatio, window.innerHeight * this.pixelRatio);
     this.camera.aspect = window.innerWidth / window.innerHeight;
     this.snap = true;
   }
@@ -176,6 +181,14 @@ export class Renderer {
         m.rotation.set(this.time * 0.11 + i, this.time * 0.07 + i * 2, f.x);
       }
     });
+
+    // The surface mirrors only from above, and not on machines already struggling.
+    const mirror = this.tier < 2 ? THREE.MathUtils.smoothstep(this.camera.position.y, 0.1, 0.7) : 0;
+    this.brine.setMirror(this.frames > 0 ? mirror : 0);
+    if (mirror > 0 && this.frames > 0) {
+      this.mirror.render(this.renderer, this.scene, this.camera, this.subject);
+    }
+    this.frames++;
 
     // The feed degrades as the eel is poisoned, and breaks up in shock.
     const playing = sim.phase === 'playing';

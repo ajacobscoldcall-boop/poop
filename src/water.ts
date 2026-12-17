@@ -3,6 +3,7 @@
 
 import * as THREE from 'three';
 import { LAMP_GLSL, type Lamps } from './lamps';
+import { NO_REFLECT_LAYER } from './mirror';
 
 /**
  * Sheets facing the camera at these depths, back to front. Each one adds the
@@ -112,6 +113,7 @@ function buildHaze(lamps: Lamps, time: THREE.IUniform): THREE.Mesh {
   );
   mesh.frustumCulled = false;
   mesh.renderOrder = 2;
+  mesh.layers.set(NO_REFLECT_LAYER);
   return mesh;
 }
 
@@ -202,6 +204,7 @@ export class Water {
     );
     points.frustumCulled = false;
     points.renderOrder = 3;
+    points.layers.set(NO_REFLECT_LAYER);
     this.group.add(points);
   }
 

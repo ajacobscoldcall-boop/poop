@@ -49,6 +49,7 @@ npm run dev
 - `src/lamps.ts` is the ROV's lamps, shared by the standard materials and the custom shaders.
 - `src/terrain.ts` shapes the seafloor basin; on the swim plane it matches the collision profile.
 - `src/brine.ts` is the brine surface and its ripple simulation.
+- `src/mirror.ts` renders the mirrored view that the brine surface reflects.
 - `src/water.ts` is the lit haze and the marine snow.
 - `src/mussels.ts` places the mussel beds and rocks around the shoreline.
 - `src/carcass.ts` models the three kinds of food.

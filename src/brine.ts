@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import type { Body } from './body';
 import { LAMP_GLSL, type Lamps } from './lamps';
+import { NO_REFLECT_LAYER, type Mirror } from './mirror';
 
 const GRID_W = 192;
 const GRID_D = 128;
@@ -20,10 +21,13 @@ const DAMPING = 0.5;
 const STEP = 1 / 60;
 
 const VERT = /* glsl */ `
+uniform mat4 uMirrorMatrix;
 varying vec3 vWorld;
+varying vec4 vMirror;
 void main() {
   vec4 w = modelMatrix * vec4(position, 1.0);
   vWorld = w.xyz;
+  vMirror = uMirrorMatrix * w;
   gl_Position = projectionMatrix * viewMatrix * w;
 }
 `;
@@ -35,7 +39,10 @@ uniform vec4 uGrid; // x0, z0, 1/width, 1/depth
 uniform float uCell;
 uniform float uTime;
 uniform float uFront;
+uniform sampler2D uMirror;
+uniform float uMirrorOn;
 varying vec3 vWorld;
+varying vec4 vMirror;
 
 float ripple(vec2 xz) {
   vec2 uv = (xz - uGrid.xy) * uGrid.zw;
@@ -77,6 +84,16 @@ void main() {
   }
   vec3 colour = vec3(0.60, 0.66, 0.56) * haze * (0.075 + 0.9 * churn) + glint * (0.4 + 1.5 * grazing);
   float alpha = clamp(0.30 + 0.5 * grazing + 2.0 * churn, 0.0, 0.9);
+
+  // At a shallow angle the surface mirrors what lies beyond it, bent by the ripples.
+  if (uMirrorOn > 0.0) {
+    vec4 at = vMirror;
+    at.xy += slope * 0.35 * at.w;
+    vec3 mirrored = texture2DProj(uMirror, at).rgb;
+    float shine = uMirrorOn * (0.03 + 0.85 * pow(1.0 - abs(dot(n, v)), 3.0)) * (1.0 - min(1.0, 4.0 * churn));
+    colour += mirrored * shine;
+    alpha = max(alpha, 0.9 * shine);
+  }
   gl_FragColor = vec4(colour, alpha);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -93,7 +110,7 @@ export class BrineSurface {
   private lastY = new Map<Body, number[]>();
   private acc = 0;
 
-  constructor(lamps: Lamps) {
+  constructor(lamps: Lamps, mirror: Mirror) {
     this.texture = new THREE.DataTexture(
       this.half,
       GRID_W,
@@ -111,6 +128,9 @@ export class BrineSurface {
       uCell: { value: CELL },
       uTime: { value: 0 },
       uFront: { value: Z_FRONT },
+      uMirror: { value: mirror.texture },
+      uMirrorMatrix: { value: mirror.matrix },
+      uMirrorOn: { value: 0 },
     };
     // One big sheet at y = 0; the seafloor rising above it trims it to the pool's shape.
     const geo = new THREE.PlaneGeometry(40, 44);
@@ -128,6 +148,7 @@ export class BrineSurface {
       }),
     );
     this.mesh.renderOrder = 1;
+    this.mesh.layers.set(NO_REFLECT_LAYER);
   }
 
   /** Push the surface up or down around a point on the swim plane. */
@@ -200,5 +221,10 @@ export class BrineSurface {
       this.texture.needsUpdate = true;
     }
     this.uniforms.uTime.value = time;
+  }
+
+  /** How strongly the surface mirrors, 0..1. It only does so seen from above. */
+  setMirror(amount: number): void {
+    this.uniforms.uMirrorOn.value = amount;
   }
 }
