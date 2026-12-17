@@ -85,6 +85,9 @@ export class EelMesh {
   private D = new THREE.Vector3();
   private v = new THREE.Vector3();
   private m = new THREE.Matrix4();
+  private mouthA = [new THREE.Vector3(), new THREE.Vector3()];
+  private mouthB = [new THREE.Vector3(), new THREE.Vector3()];
+  private xAxis = new THREE.Vector3(1, 0, 0);
 
   /** `tint` darkens or colours the whole skin, to tell one eel from another. */
   constructor(tint = 0xffffff) {
@@ -187,7 +190,6 @@ export class EelMesh {
       fin.scale.setScalar(0.28);
       this.fins.push(fin);
       const line = new THREE.Mesh(mouthGeo, mouthMat);
-      line.scale.setScalar(0.24);
       this.mouth.push(line);
       this.group.add(fin, line);
     }
@@ -204,7 +206,8 @@ export class EelMesh {
     const pos = this.positions.array as Float32Array;
     const nor = this.normals.array as Float32Array;
     const eyeRing = Math.round(0.05 * (RINGS - 1));
-    const mouthRing = Math.round(0.02 * (RINGS - 1));
+    const mouthFrom = Math.round(0.004 * (RINGS - 1));
+    const mouthTo = Math.round(0.055 * (RINGS - 1));
     const finRing = Math.round(0.115 * (RINGS - 1));
     const [bx, by, bz] = this.basis;
     const flutter = 0.2 * Math.sin(performance.now() * 0.004);
@@ -244,15 +247,16 @@ export class EelMesh {
         nor[i + 2] = nz / nl;
       }
 
-      if (j === mouthRing) {
-        // The mouth is a dark line along each side of the snout.
-        this.mouth.forEach((line, e) => {
+      if (j === mouthFrom || j === mouthTo) {
+        // The mouth is a dark slit along each side of the snout, laid on the skin
+        // between a point at the tip and one below the eye.
+        const ends = j === mouthFrom ? this.mouthA : this.mouthB;
+        ends.forEach((end, e) => {
           const side = e === 0 ? 1 : -1;
-          line.position
+          end
             .copy(v)
-            .addScaledVector(L, side * wide * 0.97)
-            .addScaledVector(D, -tall * 0.28);
-          line.quaternion.setFromRotationMatrix(this.m.makeBasis(T, L, D));
+            .addScaledVector(L, side * wide * 1.03)
+            .addScaledVector(D, -tall * 0.3);
         });
       }
       if (j === finRing) {
@@ -283,6 +287,13 @@ export class EelMesh {
         });
       }
     }
+    this.mouth.forEach((line, e) => {
+      bx.subVectors(this.mouthB[e], this.mouthA[e]);
+      const len = bx.length();
+      line.position.addVectors(this.mouthA[e], this.mouthB[e]).multiplyScalar(0.5);
+      line.quaternion.setFromUnitVectors(this.xAxis, bx.divideScalar(len || 1));
+      line.scale.set(len, 1.2, 1.2);
+    });
     this.positions.needsUpdate = true;
     this.normals.needsUpdate = true;
   }
