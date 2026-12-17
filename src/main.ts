@@ -105,24 +105,32 @@ function pop(text: string, cls: string): void {
 
 let wasInBrine = false;
 
+/** What happened this run, for the summary at the end. */
+const run = { dives: 0, carcasses: 0, peak: 1, shocks: 0, stolen: 0, newBest: false };
+
 function handleEvents(): void {
   for (const e of sim.events) {
     if (e.type === 'bank') {
       pop(`+${e.value}${e.combo > 1 ? `  (×${e.combo})` : ''}`, 'good');
       sound.cue('bank', e.combo);
+      run.dives++;
+      run.peak = Math.max(run.peak, sim.combo);
     } else if (e.type === 'shock') {
       pop(e.lost > 0 ? `SHOCK  −${e.lost} haul lost` : 'SHOCK', 'bad');
       sound.cue('shock');
+      run.shocks++;
       renderer.kick(0.35);
     } else if (e.type === 'recover') {
       pop('Free! Get out!', 'good');
       sound.cue('recover');
     } else if (e.type === 'eat') {
       sound.cue('eat');
+      run.carcasses++;
       renderer.kick(0.04);
     } else if (e.type === 'stolen') {
       if (e.value >= 3) pop(`A rival took the ${e.value >= 6 ? 'crab' : 'fish'}`, 'bad');
       sound.cue('stolen');
+      run.stolen++;
     }
   }
   sim.events.length = 0;
@@ -134,9 +142,13 @@ function handleEvents(): void {
     overAt = performance.now();
     sound.cue(sim.endReason === 'pickled' ? 'pickled' : 'timeup');
   }
-  if (sim.phase === 'playing') overAt = null;
+  if (sim.phase === 'playing') {
+    if (overAt !== null) Object.assign(run, { dives: 0, carcasses: 0, peak: 1, shocks: 0, stolen: 0, newBest: false });
+    overAt = null;
+  }
   if (sim.phase === 'over' && sim.score > best) {
     best = sim.score;
+    run.newBest = true;
     try {
       localStorage.setItem(BEST_KEY, String(best));
     } catch {
@@ -168,6 +180,8 @@ function drawHud(): void {
   hud.score.textContent = String(sim.score);
   hud.haul.textContent = String(sim.haul);
   hud.combo.textContent = `×${sim.combo}`;
+  // The multiplier blinks while it is about to reset.
+  hud.combo.classList.toggle('fading', sim.phase === 'playing' && sim.combo > 1 && sim.clean > 0);
   hud.time.textContent = sim.time.toFixed(0);
   drawTelemetry();
   hud.toxFill.style.width = `${sim.tox}%`;
@@ -188,7 +202,9 @@ function drawHud(): void {
   } else if (sim.phase === 'over') {
     html =
       `<h1>${sim.endReason === 'pickled' ? 'PICKLED' : "TIME'S UP"}</h1>` +
-      `<p>Score ${sim.score} &nbsp;·&nbsp; Best ${best}</p>` +
+      `<p>Score ${sim.score} &nbsp;·&nbsp; ${run.newBest ? 'New best' : `Best ${best}`}</p>` +
+      `<p class="keys">${run.carcasses} carcasses in ${run.dives} dives &nbsp;·&nbsp; peak ×${run.peak}<br>` +
+      `${run.shocks} ${run.shocks === 1 ? 'shock' : 'shocks'} &nbsp;·&nbsp; ${run.stolen} taken by rivals</p>` +
       `<p class="go">Press SPACE or click to dive again</p>`;
   } else if (sim.shocked) {
     html =

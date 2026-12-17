@@ -263,3 +263,8 @@ body {
     font-size: 16px;
   }
 }
+
+#combo.fading {
+  color: #ff8a5c;
+  animation: blink 0.35s steps(2) infinite;
+}
